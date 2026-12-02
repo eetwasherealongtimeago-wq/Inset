@@ -268,9 +268,9 @@ public struct AmbientSettings: Codable, Hashable, Sendable {
         set { liquidReach = min(max(newValue, 0), 1) }
     }
 
-    /// Kernel support in blob radii: an isolated blob's surface stays at radius 1,
-    /// a wider support lets neighbouring fields reach each other sooner.
-    public var liquidSupport: Double { 1.25 + mergeReach * 1.25 }
+    /// Smoothing width of the liquid union (in blob radii). Larger = blobs reach for
+    /// each other from further away and form wider bridges.
+    public var liquidSmoothness: Double { 0.05 + mergeReach * 0.35 }
 
     public init(enabled: Bool = true, animated: Bool = true, blobs: [Blob], shape: BlobShape = .organic,
                 irregularity: Double = 0.45, deformationSpeed: Double = 1, movementSpeed: Double = 1,
@@ -508,53 +508,54 @@ public enum AmbientRasterizer {
         return Output(width: w, height: h, pixels: pixels)
     }
 
-    /// Metaball-style composite: every blob contributes a smooth field; where
-    /// fields overlap they add up, so nearby blobs grow a bridge and merge into one
-    /// body whose colour blends between them. The radial opacity profile is then
-    /// applied to the merged field, so the hollow-centre look carries over.
+    /// Liquid composite: the blobs' normalised radii are combined with a smooth
+    /// minimum. Each blob keeps its own shape and (hollow) centre, but where two
+    /// come close the union bulges between them and a bridge of colour forms, the
+    /// way droplets of water join. Colours blend smoothly across the bridge.
     static func liquidComposite(_ base: (Double, Double, Double), fx: Double, fy: Double, w: Int, h: Int, scale: Double,
                                 frames: [BlobFrame], ambient: AmbientSettings, material: MaterialSettings,
                                 stops: [OpacityStop], blurSpan: Double, time: Double) -> (Double, Double, Double) {
-        let support = ambient.liquidSupport
-        var field = 0.0, wsum = 0.0, cr = 0.0, cg = 0.0, cb = 0.0, op = 0.0
+        guard !ambient.blobs.isEmpty else { return base }
+        var rhos: [Double] = []
+        rhos.reserveCapacity(ambient.blobs.count)
         for (i, blob) in ambient.blobs.enumerated() {
             let f = frames[i]
             let dx = (fx - f.x) * Double(w) / scale
             let dy = (fy - f.y) * Double(h) / scale
-            let dist = sqrt(dx * dx + dy * dy)
             let shape = AmbientMotion.shapeFactor(theta: atan2(dy, dx), time: time, seed: blob.seed,
                                                   irregularity: ambient.irregularity * blob.irregularity,
                                                   deformationSpeed: ambient.animated ? ambient.deformationSpeed : 0,
                                                   shape: ambient.shape, intensity: ambient.animationIntensity)
-            let u = dist / (f.radius * shape) / support
-            guard u < 1 else { continue }
-            let q = 1 - u * u
-            let k = q * q * q
-            let weight = k * max(blob.opacity, 0.001)
-            field += k
-            wsum += weight
-            cr += weight * blob.color.r; cg += weight * blob.color.g; cb += weight * blob.color.b
-            op += k * blob.opacity
+            rhos.append(sqrt(dx * dx + dy * dy) / (f.radius * shape))
         }
-        guard wsum > 0, field > 0 else { return base }
-        let rho = liquidRadius(field: field, support: support)
+        let (rho, weights) = smoothUnion(rhos, k: ambient.liquidSmoothness)
+        guard rho - 2 * blurSpan < 1 else { return base }
         var o = 0.0
-        let weights: [Double] = [1, 4, 6, 4, 1]
+        let kernel: [Double] = [1, 4, 6, 4, 1]
         for k in 0..<5 {
-            o += weights[k] * BlobProfile.evaluate(stops: stops, rho: rho + Double(k - 2) * blurSpan,
-                                                   fadeStart: ambient.profile.fadeStart, fadeEnd: ambient.profile.fadeEnd,
-                                                   curve: ambient.profile.curve)
+            o += kernel[k] * BlobProfile.evaluate(stops: stops, rho: rho + Double(k - 2) * blurSpan,
+                                                  fadeStart: ambient.profile.fadeStart, fadeEnd: ambient.profile.fadeEnd,
+                                                  curve: ambient.profile.curve)
         }
         o = softened(o / 16, ambient.softness)
-        let opacity = op / field
-        let a = min(max(o * opacity * ambient.overallOpacity * material.ambientLighting, 0), 1)
-        let c = vibrant(RGBA(cr / wsum, cg / wsum, cb / wsum), material.vibrancy)
-        return blend(base, c, a, ambient.blend)
+        var r = 0.0, g = 0.0, b = 0.0, op = 0.0
+        for (i, blob) in ambient.blobs.enumerated() {
+            r += weights[i] * blob.color.r; g += weights[i] * blob.color.g; b += weights[i] * blob.color.b
+            op += weights[i] * blob.opacity
+        }
+        let a = min(max(o * op * ambient.overallOpacity * material.ambientLighting, 0), 1)
+        return blend(base, vibrant(RGBA(r, g, b), material.vibrancy), a, ambient.blend)
     }
 
-    /// Inverts the kernel: for a lone blob this returns exactly its normalised radius.
-    public static func liquidRadius(field: Double, support: Double) -> Double {
-        support * sqrt(max(0, 1 - pow(min(field, 1), 1.0 / 3.0)))
+    /// Smooth minimum (log-sum-exp) of normalised radii, with each blob's share.
+    /// A lone blob is returned unchanged; two touching blobs (ρ = 1 each) give
+    /// 1 − k·ln 2, i.e. a visible bridge.
+    public static func smoothUnion(_ rhos: [Double], k: Double) -> (rho: Double, weights: [Double]) {
+        guard let m = rhos.min() else { return (.infinity, []) }
+        let kk = max(k, 1e-4)
+        let e = rhos.map { exp(-($0 - m) / kk) }
+        let sum = e.reduce(0, +)
+        return (m - kk * log(sum), e.map { $0 / sum })
     }
 
     public static func averageColor(ambient: AmbientSettings, material: MaterialSettings) -> RGBA {

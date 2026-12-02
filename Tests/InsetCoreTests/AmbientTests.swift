@@ -106,12 +106,15 @@ final class AmbientTests: XCTestCase {
 
 final class LiquidMergeTests: XCTestCase {
     func testLoneBlobKeepsItsShape() {
-        let support = AmbientSettings(blobs: []).liquidSupport
-        for s in [0.0, 0.3, 0.6, 0.95] {
-            let u = s / support
-            let k = pow(1 - u * u, 3)
-            XCTAssertEqual(AmbientRasterizer.liquidRadius(field: k, support: support), s, accuracy: 1e-9)
+        for r in [0.0, 0.3, 0.9, 1.4] {
+            let (rho, w) = AmbientRasterizer.smoothUnion([r], k: 0.2)
+            XCTAssertEqual(rho, r, accuracy: 1e-9)
+            XCTAssertEqual(w, [1])
         }
+        // Far-apart blobs don't affect each other.
+        XCTAssertEqual(AmbientRasterizer.smoothUnion([0.4, 6.0], k: 0.2).rho, 0.4, accuracy: 1e-6)
+        // Touching blobs bridge: the union dips below either edge.
+        XCTAssertEqual(AmbientRasterizer.smoothUnion([1, 1], k: 0.2).rho, 1 - 0.2 * log(2), accuracy: 1e-9)
     }
 
     /// Two blobs whose edges just touch: separately the gap between them is empty,
@@ -127,6 +130,7 @@ final class LiquidMergeTests: XCTestCase {
             a.animationIntensity = 0     // and at their exact size
             a.overallOpacity = 1
             a.mergesLikeLiquid = liquid
+            a.mergeReach = 0.8
             let m = MaterialSettings(baseColor: RGBA(0, 0, 0), glassTint: RGBA(0, 0, 0), glassOpacity: 0, matte: 0,
                                      blurRadius: 0, frost: 0, vibrancy: 0, grain: 0, reflection: 0)
             let out = AmbientRasterizer.render(width: 100, height: 100, ambient: a, material: m, time: 0, isDark: true)
