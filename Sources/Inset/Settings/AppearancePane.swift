@@ -281,6 +281,13 @@ struct AppearancePane: View {
                 SliderRow(label: "Overall Opacity", value: a.overallOpacity)
                 RowDivider()
                 SliderRow(label: "Movement Speed", value: a.movementSpeed, range: 0...3, format: times)
+                RowDivider()
+                ToggleRow(label: "Merge Like Liquid", help: "Blobs that drift close together flow into one another.",
+                          isOn: a.mergesLikeLiquid)
+                if profile.wrappedValue.ambient.mergesLikeLiquid {
+                    SliderRow(label: "Merge Distance", help: "How near blobs must come before they join.",
+                              value: a.mergeReach)
+                }
                 AdvancedGroup {
                     SliderRow(label: "Irregularity", value: a.irregularity)
                     SliderRow(label: "Deformation Speed", value: a.deformationSpeed, range: 0...3, format: times)

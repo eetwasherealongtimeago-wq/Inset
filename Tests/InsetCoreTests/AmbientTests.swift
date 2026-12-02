@@ -104,6 +104,59 @@ final class AmbientTests: XCTestCase {
     }
 }
 
+final class LiquidMergeTests: XCTestCase {
+    func testLoneBlobKeepsItsShape() {
+        let support = AmbientSettings(blobs: []).liquidSupport
+        for s in [0.0, 0.3, 0.6, 0.95] {
+            let u = s / support
+            let k = pow(1 - u * u, 3)
+            XCTAssertEqual(AmbientRasterizer.liquidRadius(field: k, support: support), s, accuracy: 1e-9)
+        }
+    }
+
+    /// Two blobs whose edges just touch: separately the gap between them is empty,
+    /// merged like liquid a bridge of colour forms there.
+    func testNearbyBlobsFormABridge() {
+        func render(liquid: Bool) -> Int {
+            var a = AmbientSettings(blobs: [
+                Blob(color: RGBA(1, 1, 1), size: 0.16, x: 0.34, y: 0.5, irregularity: 0, seed: 1),
+                Blob(color: RGBA(1, 1, 1), size: 0.16, x: 0.66, y: 0.5, irregularity: 0, seed: 2),
+            ], shape: .round, irregularity: 0, profile: .even, blobBlur: 0, softness: 0.4, gradientLighting: 0)
+            a.animated = false
+            a.overallOpacity = 1
+            a.mergesLikeLiquid = liquid
+            let m = MaterialSettings(baseColor: RGBA(0, 0, 0), glassTint: RGBA(0, 0, 0), glassOpacity: 0, matte: 0,
+                                     blurRadius: 0, frost: 0, vibrancy: 0, grain: 0, reflection: 0)
+            let out = AmbientRasterizer.render(width: 100, height: 100, ambient: a, material: m, time: 0, isDark: true)
+            let o = (50 * 100 + 50) * 4
+            return Int(out.pixels[o])
+        }
+        XCTAssertLessThan(render(liquid: false), 8)
+        XCTAssertGreaterThan(render(liquid: true), 40)
+    }
+
+    func testMergedColourBlends() {
+        var a = AmbientSettings(blobs: [
+            Blob(color: RGBA(1, 0, 0), size: 0.2, x: 0.4, y: 0.5, irregularity: 0, seed: 1),
+            Blob(color: RGBA(0, 0, 1), size: 0.2, x: 0.6, y: 0.5, irregularity: 0, seed: 2),
+        ], shape: .round, irregularity: 0, profile: .even, blobBlur: 0, gradientLighting: 0)
+        a.animated = false
+        let m = MaterialSettings(baseColor: RGBA(0, 0, 0), glassTint: RGBA(0, 0, 0), glassOpacity: 0, matte: 0,
+                                 blurRadius: 0, frost: 0, vibrancy: 0, grain: 0, reflection: 0)
+        let out = AmbientRasterizer.render(width: 100, height: 100, ambient: a, material: m, time: 0, isDark: true)
+        let o = (50 * 100 + 50) * 4
+        XCTAssertGreaterThan(out.pixels[o], 20)      // red present
+        XCTAssertGreaterThan(out.pixels[o + 2], 20)  // and blue: the colours mix
+    }
+
+    func testOlderConfigurationsDefaultToLiquid() throws {
+        let json = #"{"enabled":true,"animated":true,"blobs":[],"shape":"organic","irregularity":0.5,"deformationSpeed":1,"movementSpeed":1,"movementRange":0.1,"direction":"drift","overallOpacity":1,"profile":{"stops":[],"fadeStart":0.7,"fadeEnd":1,"curve":"smooth"},"blobBlur":0.5,"softness":0.5,"blend":"normal","animationIntensity":0.7,"gradientLighting":0.3}"#
+        let a = try JSONDecoder().decode(AmbientSettings.self, from: Data(json.utf8))
+        XCTAssertTrue(a.mergesLikeLiquid)
+        XCTAssertEqual(a.mergeReach, 0.5)
+    }
+}
+
 struct SeededGenerator: RandomNumberGenerator {
     var state: UInt64
     init(seed: UInt64) { state = seed }

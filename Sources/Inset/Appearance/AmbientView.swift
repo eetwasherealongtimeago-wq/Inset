@@ -87,6 +87,8 @@ struct AmbientParameters: Equatable {
         u[U.fadeStart] = Float(a.profile.fadeStart)
         u[U.fadeEnd] = Float(a.profile.fadeEnd)
         u[U.enabled] = a.enabled ? 1 : 0
+        u[U.liquid] = a.mergesLikeLiquid ? 1 : 0
+        u[U.liquidSupport] = Float(a.liquidSupport)
         for (i, s) in stops.enumerated() {
             u[U.stops + i * 2] = Float(s.position)
             u[U.stops + i * 2 + 1] = Float(s.opacity)

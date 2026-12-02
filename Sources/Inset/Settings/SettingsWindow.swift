@@ -257,7 +257,8 @@ enum SettingsIndex {
         e(.appearance, "Animated Background", ["Animated Blobs", "Blob Count", "Blob Colors", "Blob Size", "Blob Position",
                                                "Blob Shape", "Irregularity", "Deformation Speed", "Movement Speed", "Movement Range",
                                                "Movement Direction", "Blob Opacity", "Blob Blur", "Softness", "Blending",
-                                               "Animation Intensity", "Gradient Lighting", "Randomize Arrangement"], "ambient orbs motion") +
+                                               "Animation Intensity", "Gradient Lighting", "Randomize Arrangement",
+                                               "Merge Like Liquid", "Merge Distance"], "ambient orbs motion water join metaball") +
         e(.appearance, "Opacity Profile", ["Gradient Editor", "Center Opacity", "Middle Opacity", "Outer Opacity", "Edge Opacity",
                                            "Fade Start", "Fade End", "Falloff Curve", "Reverse Profile"], "radial stops transparency") +
         e(.appearance, "Colors", ["Accent Color", "Primary Text", "Secondary Text", "Selection Style"], "highlight") +

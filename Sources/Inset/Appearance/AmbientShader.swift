@@ -13,7 +13,8 @@ enum AmbientShader {
         static let stops = 40
         static let blobs = 56
         static let blobStride = 12
-        static let count = 56 + 12 * 8
+        static let liquid = 152, liquidSupport = 153
+        static let count = 154
     }
 
     static let source = """
@@ -118,7 +119,49 @@ enum AmbientShader {
         float scale = max(w, h);
         float3 col = float3(u[4], u[5], u[6]);
 
-        if (u[39] > 0.5) {
+        if (u[39] > 0.5 && u[152] > 0.5) {
+            // Liquid: blobs share one field, so nearby blobs merge like droplets.
+            float span = u[14];
+            float support = u[153];
+            float field = 0.0, wsum = 0.0, op = 0.0;
+            float3 csum = float3(0.0);
+            for (int i = 0; i < 8; i++) {
+                if (i >= count) break;
+                int b = 56 + i * 12;
+                float dx = (fx - u[b]) * w / scale;
+                float dy = (fy - u[b + 1]) * h / scale;
+                float dist = sqrt(dx * dx + dy * dy);
+                float sf = shapeFactor(atan2(dy, dx), time, u[b + 3], u[32] * u[b + 8], u[33], int(u[34]), u[35]);
+                float uu = dist / (u[b + 2] * sf) / support;
+                if (uu >= 1.0) continue;
+                float q = 1.0 - uu * uu;
+                float k = q * q * q;
+                float bo = u[b + 7];
+                float wt = k * max(bo, 0.001);
+                field += k;
+                wsum += wt;
+                csum += wt * float3(u[b + 4], u[b + 5], u[b + 6]);
+                op += k * bo;
+            }
+            if (wsum > 0.0 && field > 0.0) {
+                float rho = support * sqrt(max(0.0, 1.0 - pow(min(field, 1.0), 1.0 / 3.0)));
+                float o = profileEval(u, rho - 2.0 * span)
+                        + 4.0 * profileEval(u, rho - span)
+                        + 6.0 * profileEval(u, rho)
+                        + 4.0 * profileEval(u, rho + span)
+                        + profileEval(u, rho + 2.0 * span);
+                o /= 16.0;
+                o = pow(max(o, 0.0), 1.25 - u[29] * 0.6);
+                float a = clamp(o * (op / field) * u[28] * u[19], 0.0, 1.0);
+                float3 bc = csum / wsum;
+                float l = dot(bc, float3(0.2126, 0.7152, 0.0722));
+                float3 c = l + (bc - l) * (1.0 + u[18] * 0.6);
+                col = blendOne(col, c, a, int(u[30]));
+            }
+            float lx = fx - 0.12;
+            float ly = fy + 0.05;
+            col += max(0.0, 1.0 - sqrt(lx * lx + ly * ly) * 1.15) * u[23] * 0.16;
+        } else if (u[39] > 0.5) {
             float span = u[14];
             float vib = u[18];
             for (int i = 0; i < 8; i++) {
