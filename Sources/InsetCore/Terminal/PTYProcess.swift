@@ -33,7 +33,13 @@ public final class PTYProcess {
     public let pid: pid_t
     public let executable: String
     private let masterFD: Int32
+    #if canImport(Darwin)
+    /// kqueue-backed read source (macOS).
     private let readSource: DispatchSourceRead
+    #else
+    /// Linux: a small poll() thread (libdispatch's epoll path is unreliable with PTYs).
+    private var readerThread: Thread?
+    #endif
     private let readQueue = DispatchQueue(label: "inset.pty.read")
     private let writeQueue = DispatchQueue(label: "inset.pty.write")
     private let callbackQueue: DispatchQueue
@@ -81,6 +87,7 @@ public final class PTYProcess {
 
         self.masterFD = fd
         self.pid = childPid
+        #if canImport(Darwin)
         self.readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: readQueue)
         readSource.setEventHandler { [weak self] in self?.drain() }
         // Close on the write queue so the descriptor can't be closed (and its
@@ -88,7 +95,29 @@ public final class PTYProcess {
         readSource.setCancelHandler { [fd, writeQueue] in
             writeQueue.async { _ = close(fd) }
         }
+        #endif
     }
+
+    #if !canImport(Darwin)
+    private func runReaderThread() {
+        let fd = masterFD
+        let t = Thread { [weak self] in
+            while true {
+                guard let self, self.isRunning else { break }
+                var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                let r = poll(&pfd, 1, 100)
+                if r > 0 {
+                    self.readQueue.sync { self.drain() }
+                } else if r < 0 && errno != EINTR {
+                    break
+                }
+            }
+        }
+        t.name = "inset.pty.reader"
+        readerThread = t
+        t.start()
+    }
+    #endif
 
     /// Begins reading output. Call once, after `onOutput` / `onExit` are set,
     /// so that nothing the child prints early is lost.
@@ -97,7 +126,11 @@ public final class PTYProcess {
         let shouldStart = !started && !closed
         started = true
         stateLock.unlock()
+        #if canImport(Darwin)
         if shouldStart { readSource.resume() }
+        #else
+        if shouldStart { runReaderThread() }
+        #endif
     }
 
     deinit {
@@ -142,9 +175,16 @@ public final class PTYProcess {
         let wasStarted = started
         started = true
         stateLock.unlock()
+        #if canImport(Darwin)
         // A suspended dispatch source must be resumed before it can be cancelled.
         if !wasStarted { readSource.resume() }
         readSource.cancel()
+        #else
+        _ = wasStarted
+        // The reader thread notices `closed` within one poll interval; close after it stops.
+        let fd = masterFD
+        writeQueue.asyncAfter(deadline: .now() + 0.25) { _ = close(fd) }
+        #endif
         let pid = self.pid
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let status = inset_pty_wait(pid)
