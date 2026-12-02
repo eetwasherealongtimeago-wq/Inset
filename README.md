@@ -19,6 +19,18 @@ shell sessions keep running in the background.
 Light mode is white and silver with orange; dark mode is dark navy with light blue and green.
 Both follow the system by default and every part of the look can be changed.
 
+| New tab (light) | New tab (dark) | Terminal | Browser |
+|---|---|---|---|
+| ![](docs/screenshots/newtab-light.jpg) | ![](docs/screenshots/newtab-dark.jpg) | ![](docs/screenshots/terminal-dark.jpg) | ![](docs/screenshots/browser-light.jpg) |
+
+| Split panes | Command palette | Terminal (light) | Browser (dark) |
+|---|---|---|---|
+| ![](docs/screenshots/split-dark.jpg) | ![](docs/screenshots/palette-dark.jpg) | ![](docs/screenshots/terminal-light.jpg) | ![](docs/screenshots/browser-dark.jpg) |
+
+![Settings](docs/screenshots/settings-dark.jpg)
+
+*Screenshots are captured automatically by CI from the real app running on a macOS runner.*
+
 ---
 
 ## Install
@@ -60,7 +72,10 @@ the first time. Either:
 - open Inset, click **Done**, then **System Settings → Privacy & Security → Open Anyway**
   (on macOS 13–14 you can right-click Inset → **Open** instead).
 
-The DMG's **Read Me First** file repeats these steps. Requires **macOS 13 Ventura or later**;
+The DMG's **Read Me First** file repeats these steps.
+
+![Installer window](docs/screenshots/dmg.jpg)
+ Requires **macOS 13 Ventura or later**;
 release builds are universal (Apple Silicon and Intel).
 
 ---
