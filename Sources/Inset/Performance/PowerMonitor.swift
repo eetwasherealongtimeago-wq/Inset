@@ -26,11 +26,7 @@ final class PowerMonitor: ObservableObject {
             Task { @MainActor in self?.refresh() }
         }
         let context = Unmanaged.passUnretained(self).toOpaque()
-        if let source = IOPSNotificationCreateRunLoopSource({ ctx in
-            guard let ctx else { return }
-            let monitor = Unmanaged<PowerMonitor>.fromOpaque(ctx).takeUnretainedValue()
-            Task { @MainActor in monitor.refresh() }
-        }, context)?.takeRetainedValue() {
+        if let source = IOPSNotificationCreateRunLoopSource(insetPowerSourceChanged, context)?.takeRetainedValue() {
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
             runLoopSource = source
         }
@@ -53,4 +49,9 @@ final class PowerMonitor: ObservableObject {
     func framesPerSecond(for settings: PerformanceSettings) -> Int {
         settings.framesPerSecond(onBattery: onBattery, lowPower: lowPower, thermalPressure: thermalPressure)
     }
+}
+
+/// IOKit callback (a plain C function, outside any actor).
+private func insetPowerSourceChanged(_ context: UnsafeMutableRawPointer?) {
+    Task { @MainActor in PowerMonitor.shared.refresh() }
 }

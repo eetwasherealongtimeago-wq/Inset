@@ -74,7 +74,7 @@ struct CommandTextField: NSViewRepresentable {
         if field.textColor != textColor { field.textColor = textColor }
         if field.alignment != alignment { field.alignment = alignment }
         let ph = NSAttributedString(string: placeholder, attributes: [.foregroundColor: placeholderColor, .font: font])
-        if field.placeholderAttributedString?.string != placeholder || field.placeholderAttributedString?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor != placeholderColor {
+        if field.placeholderAttributedString != ph {
             field.placeholderAttributedString = ph
         }
     }

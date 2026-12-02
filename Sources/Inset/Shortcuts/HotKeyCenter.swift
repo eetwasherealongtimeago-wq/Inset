@@ -84,25 +84,14 @@ final class HotKeyCenter {
 
     var onPress: ((ShortcutAction) -> Void)?
     private var refs: [ShortcutAction: EventHotKeyRef] = [:]
-    private var ids: [UInt32: ShortcutAction] = [:]
+    fileprivate var ids: [UInt32: ShortcutAction] = [:]
     private var handlerRef: EventHandlerRef?
     /// Actions whose combination macOS refused (taken by another app or the system).
     private(set) var failures: Set<ShortcutAction> = []
 
     private init() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
-            guard let event else { return noErr }
-            var hk = EventHotKeyID()
-            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
-                                           nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
-            guard status == noErr else { return status }
-            let id = hk.id
-            Task { @MainActor in
-                if let action = HotKeyCenter.shared.ids[id] { HotKeyCenter.shared.onPress?(action) }
-            }
-            return noErr
-        }, 1, &spec, nil, &handlerRef)
+        InstallEventHandler(GetApplicationEventTarget(), insetHotKeyHandler, 1, &spec, nil, &handlerRef)
     }
 
     /// Registers every global action that has a combination. Returns the failures.
@@ -141,3 +130,17 @@ final class HotKeyCenter {
     func suspend() { unregisterAll() }
 }
 
+
+/// Carbon callback (a plain C function, so it lives outside any actor).
+private func insetHotKeyHandler(_ next: EventHandlerCallRef?, _ event: EventRef?, _ user: UnsafeMutableRawPointer?) -> OSStatus {
+    guard let event else { return noErr }
+    var hk = EventHotKeyID()
+    let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                   nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+    guard status == noErr else { return status }
+    let id = hk.id
+    Task { @MainActor in
+        if let action = HotKeyCenter.shared.ids[id] { HotKeyCenter.shared.onPress?(action) }
+    }
+    return noErr
+}
