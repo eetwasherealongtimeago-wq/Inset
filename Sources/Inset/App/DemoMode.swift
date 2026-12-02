@@ -63,7 +63,6 @@ enum DemoMode {
                             }
                         }
                     }
-                    }
                 }
             case "settings":
                 let category = env["INSET_DEMO_CATEGORY"].flatMap { InsetConfiguration.Category(rawValue: $0) } ?? .appearance
