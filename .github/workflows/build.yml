@@ -113,6 +113,11 @@ jobs:
           for f in dist/screens/*.png; do
             [ -f "$f" ] || continue
             sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+            # Also printed (smaller) so screenshots can be inspected from the log alone.
+            sips -Z 1000 -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.small.jpg" >/dev/null
+            echo "BEGIN-SCREENSHOT $(basename "${f%.png}")"
+            base64 -i "${f%.png}.small.jpg" | tr -d '\n'; echo
+            echo "END-SCREENSHOT"
           done
           ls -la dist/screens
       - name: Upload screenshots
@@ -142,6 +147,8 @@ jobs:
           osascript -e 'tell application "Finder" to close every window' || true
           hdiutil detach /Volumes/Inset >/dev/null || true
           sips -Z 1400 -s format jpeg -s formatOptions 70 dist/screens/dmg.png --out dist/screens/dmg.jpg >/dev/null
+          sips -Z 1000 -s format jpeg -s formatOptions 55 dist/screens/dmg.png --out dist/screens/dmg.small.jpg >/dev/null
+          echo "BEGIN-SCREENSHOT dmg"; base64 -i dist/screens/dmg.small.jpg | tr -d '\n'; echo; echo "END-SCREENSHOT"
       - name: Test the installer script against the freshly built app
         run: |
           ditto -c -k --keepParent dist/Inset.app dist/Inset.app.zip
