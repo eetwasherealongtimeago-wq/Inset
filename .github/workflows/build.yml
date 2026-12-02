@@ -90,6 +90,8 @@ jobs:
           mkdir -p dist/screens
           run_demo() {
             local name="$1" mode="$2" appearance="$3"; shift 3
+            # Each state starts fresh (no restored tabs or settings from the previous run).
+            rm -rf "$HOME/Library/Application Support/Inset" /tmp/inset-demo-frame.txt
             env INSET_DEMO="$mode" INSET_APPEARANCE="$appearance" INSET_LOG=1 "$@" \
               ./dist/Inset.app/Contents/MacOS/Inset > "dist/screens/$name.log" 2>&1 &
             local pid=$!
@@ -97,7 +99,11 @@ jobs:
             if ! kill -0 "$pid" 2>/dev/null; then
               echo "::error::Inset exited during launch ($name)"; cat "dist/screens/$name.log"; return 1
             fi
-            screencapture -x "dist/screens/$name.png" || echo "screencapture unavailable"
+            if [ -f /tmp/inset-demo-frame.txt ]; then
+              screencapture -x -R"$(cat /tmp/inset-demo-frame.txt)" "dist/screens/$name.png" || echo "screencapture unavailable"
+            else
+              screencapture -x "dist/screens/$name.png" || echo "screencapture unavailable"
+            fi
             kill "$pid"; wait "$pid" 2>/dev/null || true
             echo "--- $name"; cat "dist/screens/$name.log"
           }
@@ -114,7 +120,7 @@ jobs:
             [ -f "$f" ] || continue
             sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
             # Also printed (smaller) so screenshots can be inspected from the log alone.
-            sips -Z 1000 -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.small.jpg" >/dev/null
+            sips -Z 1300 -s format jpeg -s formatOptions 60 "$f" --out "${f%.png}.small.jpg" >/dev/null
             echo "BEGIN-SCREENSHOT $(basename "${f%.png}")"
             base64 -i "${f%.png}.small.jpg" | tr -d '\n'; echo
             echo "END-SCREENSHOT"

@@ -24,6 +24,8 @@ struct CommandTextField: NSViewRepresentable {
     var onCancel: () -> Bool = { false }
     var onFocusChange: (Bool) -> Void = { _ in }
     var onTab: () -> Bool = { false }
+    /// Called only for edits the user makes (not for programmatic text changes).
+    var onUserEdit: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -111,6 +113,7 @@ struct CommandTextField: NSViewRepresentable {
             let wasDeletion = value.count < typed.count
             typed = value
             parent.text = value
+            parent.onUserEdit(value)
             guard !wasDeletion, let complete = parent.inlineCompletion,
                   editor.selectedRange.location == (value as NSString).length,
                   let suffix = complete(value), !suffix.isEmpty else { return }

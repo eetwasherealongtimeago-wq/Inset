@@ -207,12 +207,10 @@ struct AddressBar: View {
                     editing = focused
                     browser.isEditingAddress = focused
                     if !focused { browser.dismissSuggestions() }
-                }
+                },
+                onUserEdit: { text in browser.updateSuggestions(for: text, owner: .toolbar) }
             )
             .frame(height: 18)
-            .onChange(of: browser.fieldText) { text in
-                if editing { browser.updateSuggestions(for: text, owner: .toolbar) }
-            }
         }
         .padding(.horizontal, 10)
         .frame(height: t.buttonSize)

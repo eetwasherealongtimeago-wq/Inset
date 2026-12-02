@@ -89,12 +89,10 @@ struct NewTabPage: View {
                 onFocusChange: { focused in
                     editing = focused
                     if !focused { browser.dismissSuggestions() }
-                }
+                },
+                onUserEdit: { text in browser.updateSuggestions(for: text, owner: .newTab) }
             )
             .frame(height: 22)
-            .onChange(of: browser.fieldText) { text in
-                if editing { browser.updateSuggestions(for: text, owner: .newTab) }
-            }
         }
         .padding(.horizontal, 16)
         .frame(height: height)

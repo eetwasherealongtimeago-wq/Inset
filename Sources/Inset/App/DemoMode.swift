@@ -11,6 +11,16 @@ enum DemoMode {
         if let w = env["INSET_DEMO_WIDTH"].flatMap(Double.init) {
             model.settings.update { $0.panel.width = w }
         }
+        // Tell CI where to crop: the union of Inset's visible windows, top-left origin.
+        runLater(4.0) {
+            let frames = NSApp.windows.filter { $0.isVisible && $0.alphaValue > 0.05 }.map(\.frame)
+            guard var u = frames.first, let screen = NSScreen.screens.first else { return }
+            for f in frames.dropFirst() { u = u.union(f) }
+            u = u.insetBy(dx: -24, dy: -24).intersection(screen.frame)
+            let top = screen.frame.height - u.maxY
+            let line = "\(Int(u.minX)),\(Int(top)),\(Int(u.width)),\(Int(u.height))"
+            try? line.write(toFile: "/tmp/inset-demo-frame.txt", atomically: true, encoding: .utf8)
+        }
         runLater(0.6) {
             switch mode {
             case "terminal":
