@@ -38,6 +38,8 @@ struct TabStrip<CM: View>: View {
             let natural = (available - pinnedWidth) / CGFloat(flexible)
             let minWidth: CGFloat = compact ? t.buttonSize + 4 : (layout.compact ? 96 : 120)
             let width = compact ? minWidth : min(max(natural, minWidth), 220)
+            let iconWidth = t.buttonSize + 2
+            let content = tabs.reduce(CGFloat(4)) { $0 + ($1.pinned || compact ? iconWidth : width) + 3 }
             HStack(spacing: 4) {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -67,6 +69,8 @@ struct TabStrip<CM: View>: View {
                         if let id { withAnimation(t.gentle) { proxy.scrollTo(id) } }
                     }
                 }
+                // The strip is exactly as wide as its tabs (scrolling beyond the space available).
+                .frame(width: max(min(content, available), 0))
                 IconButton(symbol: "plus", help: "New Tab", size: t.buttonSize - 2, action: onNew)
                 WindowDragArea().frame(minWidth: 6)
             }

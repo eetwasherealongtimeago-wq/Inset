@@ -82,10 +82,11 @@ enum AmbientShader {
         float d = time * deformationSpeed * 0.22;
         float irr = irregularity * (0.6 + 0.4 * intensity);
         if (shape == 1) irr *= 0.18;
-        float wobble = 0.55 * sin(2.0 * theta + seed + d * 0.7)
-                     + 0.30 * sin(3.0 * theta + seed * 1.9 - d * 0.53)
-                     + 0.15 * sin(5.0 * theta + seed * 0.7 + d * 0.31);
-        float f = 1.0 + irr * 0.32 * wobble;
+        float wobble = 0.40 * sin(theta + seed * 1.3 + d * 0.41)
+                     + 0.35 * sin(2.0 * theta + seed + d * 0.7)
+                     + 0.18 * sin(3.0 * theta + seed * 1.9 - d * 0.53)
+                     + 0.07 * sin(5.0 * theta + seed * 0.7 + d * 0.31);
+        float f = 1.0 + irr * 0.3 * wobble;
         if (shape == 2) {
             float axis = seed + d * 0.15;
             f *= 1.0 + 0.32 * cos(2.0 * (theta - axis));

@@ -34,6 +34,8 @@ private struct ToolbarContent: View {
     /// Items shown as buttons right now (narrow panels push everything but navigation into the menu).
     private func visible(_ kind: ToolbarItemKind) -> Bool {
         guard let item = items.first(where: { $0.kind == kind }) else { return false }
+        // A fresh new tab page has nothing to go back to or reload.
+        if tab.showsNewTabPage && !tab.canGoBack && [.back, .forward, .reload].contains(kind) { return false }
         switch item.visibility {
         case .always:
             if layout.compact && ![.back, .reload].contains(kind) { return false }

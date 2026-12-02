@@ -255,7 +255,7 @@ public struct AmbientSettings: Codable, Hashable, Sendable {
     public var gradientLighting: Double   // 0...1
 
     public init(enabled: Bool = true, animated: Bool = true, blobs: [Blob], shape: BlobShape = .organic,
-                irregularity: Double = 0.55, deformationSpeed: Double = 1, movementSpeed: Double = 1,
+                irregularity: Double = 0.45, deformationSpeed: Double = 1, movementSpeed: Double = 1,
                 movementRange: Double = 0.16, direction: MotionDirection = .drift, overallOpacity: Double = 0.85,
                 profile: BlobProfile = .hollow, blobBlur: Double = 0.45, softness: Double = 0.6,
                 blend: BlobBlend = .normal, animationIntensity: Double = 0.7, gradientLighting: Double = 0.35) {
@@ -344,10 +344,12 @@ public enum AmbientMotion {
         let d = time * deformationSpeed * 0.22
         var irr = irregularity * (0.6 + 0.4 * intensity)
         if shape == .round { irr *= 0.18 }
-        let wobble = 0.55 * sin(2 * theta + seed + d * 0.7)
-            + 0.30 * sin(3 * theta + seed * 1.9 - d * 0.53)
-            + 0.15 * sin(5 * theta + seed * 0.7 + d * 0.31)
-        var f = 1 + irr * 0.32 * wobble
+        // A first harmonic makes shapes lopsided rather than symmetric petals.
+        let wobble = 0.40 * sin(theta + seed * 1.3 + d * 0.41)
+            + 0.35 * sin(2 * theta + seed + d * 0.7)
+            + 0.18 * sin(3 * theta + seed * 1.9 - d * 0.53)
+            + 0.07 * sin(5 * theta + seed * 0.7 + d * 0.31)
+        var f = 1 + irr * 0.3 * wobble
         if shape == .elongated {
             // Stretch along a slowly rotating axis.
             let axis = seed + d * 0.15

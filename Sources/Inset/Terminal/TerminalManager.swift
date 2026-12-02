@@ -211,6 +211,7 @@ final class TerminalManager: ObservableObject {
         tab.panes.insert(session, at: i + 1)
         tab.focusedPaneID = session.id
         updateVisibility()
+        if let w = AppModel.shared?.panel?.panel { focusSelected(in: w) }
     }
 
     func focusNextPane() {
@@ -248,7 +249,15 @@ final class TerminalManager: ObservableObject {
 
     func focusSelected(in window: NSWindow) {
         guard let view = activeSession?.view else { return }
-        window.makeFirstResponder(view)
+        if view.window === window {
+            window.makeFirstResponder(view)
+        } else {
+            // A new pane is attached on SwiftUI's next update; focus it then.
+            runLater(0.05) { [weak view] in
+                guard let view, view.window === window else { return }
+                window.makeFirstResponder(view)
+            }
+        }
     }
 
     /// Whether Escape should go to the program instead of hiding the panel.

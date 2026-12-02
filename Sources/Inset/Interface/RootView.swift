@@ -107,7 +107,8 @@ struct RootView: View {
                 .allowsHitTesting(model.section == .terminal)
                 .accessibilityHidden(model.section != .terminal)
         }
-        .animation(theme.tokens.gentle, value: model.section)
+        // No animated opacity here: the web and terminal views are AppKit views,
+        // and an interrupted fade could leave them partly transparent.
     }
 
     private func hoverRail(_ t: Tokens) -> some View {
