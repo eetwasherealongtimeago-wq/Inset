@@ -37,6 +37,19 @@ enum DemoMode {
                 model.section = .terminal
                 controller.show()
                 runLater(1.0) { model.terminals.split(.horizontal) }
+                runLater(3.0) {
+                    // Diagnostics: report visibility of every pane's view hierarchy.
+                    for (i, pane) in (model.terminals.selected?.panes ?? []).enumerated() {
+                        var v: NSView? = pane.view
+                        var chain: [String] = []
+                        while let cur = v {
+                            chain.append("\(type(of: cur)) a=\(cur.alphaValue) h=\(cur.isHidden) lo=\(cur.layer?.opacity ?? -1) f=\(Int(cur.frame.width))x\(Int(cur.frame.height))")
+                            v = cur.superview
+                            if chain.count > 8 { break }
+                        }
+                        Log.info("pane \(i) first=\(pane.view.window?.firstResponder === pane.view): " + chain.joined(separator: " < "))
+                    }
+                }
             case "settings":
                 let category = env["INSET_DEMO_CATEGORY"].flatMap { InsetConfiguration.Category(rawValue: $0) } ?? .appearance
                 controller.show()
