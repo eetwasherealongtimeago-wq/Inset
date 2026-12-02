@@ -119,53 +119,13 @@ enum AmbientShader {
         float scale = max(w, h);
         float3 col = float3(u[4], u[5], u[6]);
 
-        if (u[39] > 0.5 && u[152] > 0.5) {
-            // Liquid: smooth union of the blobs' normalised radii (log-sum-exp).
-            float span = u[14];
-            float kk = max(u[153], 1e-4);
-            float rhos[8];
-            float m = 1e9;
-            for (int i = 0; i < 8; i++) {
-                if (i >= count) break;
-                int b = 56 + i * 12;
-                float dx = (fx - u[b]) * w / scale;
-                float dy = (fy - u[b + 1]) * h / scale;
-                float sf = shapeFactor(atan2(dy, dx), time, u[b + 3], u[32] * u[b + 8], u[33], int(u[34]), u[35]);
-                rhos[i] = sqrt(dx * dx + dy * dy) / (u[b + 2] * sf);
-                m = min(m, rhos[i]);
-            }
-            float esum = 0.0;
-            float3 csum = float3(0.0);
-            float op = 0.0;
-            for (int i = 0; i < 8; i++) {
-                if (i >= count) break;
-                int b = 56 + i * 12;
-                float e = exp(-(rhos[i] - m) / kk);
-                esum += e;
-                csum += e * float3(u[b + 4], u[b + 5], u[b + 6]);
-                op += e * u[b + 7];
-            }
-            float rho = m - kk * log(esum);
-            if (count > 0 && rho - 2.0 * span < 1.0) {
-                float o = profileEval(u, rho - 2.0 * span)
-                        + 4.0 * profileEval(u, rho - span)
-                        + 6.0 * profileEval(u, rho)
-                        + 4.0 * profileEval(u, rho + span)
-                        + profileEval(u, rho + 2.0 * span);
-                o /= 16.0;
-                o = pow(max(o, 0.0), 1.25 - u[29] * 0.6);
-                float a = clamp(o * (op / esum) * u[28] * u[19], 0.0, 1.0);
-                float3 bc = csum / esum;
-                float l = dot(bc, float3(0.2126, 0.7152, 0.0722));
-                float3 c = l + (bc - l) * (1.0 + u[18] * 0.6);
-                col = blendOne(col, c, a, int(u[30]));
-            }
-            float lx = fx - 0.12;
-            float ly = fy + 0.05;
-            col += max(0.0, 1.0 - sqrt(lx * lx + ly * ly) * 1.15) * u[23] * 0.16;
-        } else if (u[39] > 0.5) {
+        if (u[39] > 0.5) {
             float span = u[14];
             float vib = u[18];
+            float rhos[8];
+            float nearest = 1e9;
+            float strongest = 0.0;
+            for (int i = 0; i < 8; i++) { rhos[i] = 1e9; }
             for (int i = 0; i < 8; i++) {
                 if (i >= count) break;
                 int b = 56 + i * 12;
@@ -182,7 +142,10 @@ enum AmbientShader {
                 float theta = atan2(dy, dx);
                 float sf = shapeFactor(theta, time, seed, u[32] * birr, u[33], int(u[34]), u[35]);
                 float rho = dist / (radius * sf);
+                rhos[i] = rho;
+                nearest = min(nearest, rho);
                 if (rho - 2.0 * span >= 1.0) continue;
+                strongest = max(strongest, profileEval(u, rho));
                 float o = profileEval(u, rho - 2.0 * span)
                         + 4.0 * profileEval(u, rho - span)
                         + 6.0 * profileEval(u, rho)
@@ -195,6 +158,37 @@ enum AmbientShader {
                 float l = dot(bc, float3(0.2126, 0.7152, 0.0722));
                 float3 c = l + (bc - l) * (1.0 + vib * 0.6);
                 col = blendOne(col, c, a, int(u[30]));
+            }
+            if (u[152] > 0.5 && count > 1) {
+                // Liquid bridges between nearby blobs (smooth union, outside their bright regions).
+                float kk = max(u[153], 1e-4);
+                float esum = 0.0, op = 0.0;
+                float3 csum = float3(0.0);
+                for (int i = 0; i < 8; i++) {
+                    if (i >= count) break;
+                    int b = 56 + i * 12;
+                    float e = exp(-(min(rhos[i], nearest + 40.0 * kk) - nearest) / kk);
+                    esum += e;
+                    csum += e * float3(u[b + 4], u[b + 5], u[b + 6]);
+                    op += e * u[b + 7];
+                }
+                float rho = nearest - kk * log(esum);
+                float fs = u[37] * 0.85;
+                float gt = clamp((nearest - fs) / max(1.0 - fs, 1e-3), 0.0, 1.0);
+                float gate = gt * gt * (3.0 - 2.0 * gt);
+                if (gate > 0.0 && rho - 2.0 * span < 1.0) {
+                    float o = profileEval(u, rho - 2.0 * span)
+                            + 4.0 * profileEval(u, rho - span)
+                            + 6.0 * profileEval(u, rho)
+                            + 4.0 * profileEval(u, rho + span)
+                            + profileEval(u, rho + 2.0 * span);
+                    float extra = max(o / 16.0 - strongest, 0.0) * gate;
+                    float a = clamp(pow(extra, 1.25 - u[29] * 0.6) * (op / esum) * u[28] * u[19], 0.0, 1.0);
+                    float3 bc = csum / esum;
+                    float l = dot(bc, float3(0.2126, 0.7152, 0.0722));
+                    float3 c = l + (bc - l) * (1.0 + vib * 0.6);
+                    col = blendOne(col, c, a, int(u[30]));
+                }
             }
             float lx = fx - 0.12;
             float ly = fy + 0.05;

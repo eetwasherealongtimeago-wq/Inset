@@ -463,10 +463,6 @@ public enum AmbientRasterizer {
                 let fy = (Double(py) + 0.5) / Double(h)
                 var col = (material.baseColor.r, material.baseColor.g, material.baseColor.b)
                 if ambient.enabled {
-                    if ambient.mergesLikeLiquid {
-                        col = liquidComposite(col, fx: fx, fy: fy, w: w, h: h, scale: scale, frames: frames,
-                                              ambient: ambient, material: material, stops: stops, blurSpan: blurSpan, time: time)
-                    } else {
                     for (i, blob) in ambient.blobs.enumerated() {
                         let f = frames[i]
                         let dx = (fx - f.x) * Double(w) / scale
@@ -491,6 +487,9 @@ public enum AmbientRasterizer {
                         let c = vibrant(blob.color, material.vibrancy)
                         col = blend(col, c, a, ambient.blend)
                     }
+                    if ambient.mergesLikeLiquid {
+                        col = liquidBridge(col, fx: fx, fy: fy, w: w, h: h, scale: scale, frames: frames,
+                                           ambient: ambient, material: material, stops: stops, blurSpan: blurSpan, time: time)
                     }
                     // Soft top-left light.
                     let lx = fx - 0.12, ly = fy + 0.05
@@ -508,16 +507,18 @@ public enum AmbientRasterizer {
         return Output(width: w, height: h, pixels: pixels)
     }
 
-    /// Liquid composite: the blobs' normalised radii are combined with a smooth
-    /// minimum. Each blob keeps its own shape and (hollow) centre, but where two
-    /// come close the union bulges between them and a bridge of colour forms, the
-    /// way droplets of water join. Colours blend smoothly across the bridge.
-    static func liquidComposite(_ base: (Double, Double, Double), fx: Double, fy: Double, w: Int, h: Int, scale: Double,
-                                frames: [BlobFrame], ambient: AmbientSettings, material: MaterialSettings,
-                                stops: [OpacityStop], blurSpan: Double, time: Double) -> (Double, Double, Double) {
-        guard !ambient.blobs.isEmpty else { return base }
+    /// Liquid bridges: the blobs' normalised radii are combined with a smooth
+    /// minimum. Wherever that union reaches further than any single blob — the
+    /// gap between two blobs drifting close — colour flows in and joins them,
+    /// like droplets of water. Inside the blobs nothing changes, so their rings
+    /// and hollow centres keep their look. Colours blend across the bridge.
+    static func liquidBridge(_ base: (Double, Double, Double), fx: Double, fy: Double, w: Int, h: Int, scale: Double,
+                             frames: [BlobFrame], ambient: AmbientSettings, material: MaterialSettings,
+                             stops: [OpacityStop], blurSpan: Double, time: Double) -> (Double, Double, Double) {
+        guard ambient.blobs.count > 1 else { return base }
+        let p = ambient.profile
         var rhos: [Double] = []
-        rhos.reserveCapacity(ambient.blobs.count)
+        var strongest = 0.0
         for (i, blob) in ambient.blobs.enumerated() {
             let f = frames[i]
             let dx = (fx - f.x) * Double(w) / scale
@@ -526,24 +527,31 @@ public enum AmbientRasterizer {
                                                   irregularity: ambient.irregularity * blob.irregularity,
                                                   deformationSpeed: ambient.animated ? ambient.deformationSpeed : 0,
                                                   shape: ambient.shape, intensity: ambient.animationIntensity)
-            rhos.append(sqrt(dx * dx + dy * dy) / (f.radius * shape))
+            let rho = sqrt(dx * dx + dy * dy) / (f.radius * shape)
+            rhos.append(rho)
+            strongest = max(strongest, BlobProfile.evaluate(stops: stops, rho: rho, fadeStart: p.fadeStart,
+                                                            fadeEnd: p.fadeEnd, curve: p.curve))
         }
         let (rho, weights) = smoothUnion(rhos, k: ambient.liquidSmoothness)
-        guard rho - 2 * blurSpan < 1 else { return base }
+        guard rho - 2 * blurSpan < 1, let nearest = rhos.min() else { return base }
+        // Only outside the blobs' bright regions.
+        let gateT = min(max((nearest - p.fadeStart * 0.85) / max(1 - p.fadeStart * 0.85, 1e-3), 0), 1)
+        let gate = gateT * gateT * (3 - 2 * gateT)
+        guard gate > 0 else { return base }
         var o = 0.0
         let kernel: [Double] = [1, 4, 6, 4, 1]
         for k in 0..<5 {
             o += kernel[k] * BlobProfile.evaluate(stops: stops, rho: rho + Double(k - 2) * blurSpan,
-                                                  fadeStart: ambient.profile.fadeStart, fadeEnd: ambient.profile.fadeEnd,
-                                                  curve: ambient.profile.curve)
+                                                  fadeStart: p.fadeStart, fadeEnd: p.fadeEnd, curve: p.curve)
         }
-        o = softened(o / 16, ambient.softness)
+        let extra = max(o / 16 - strongest, 0) * gate
+        guard extra > 0 else { return base }
         var r = 0.0, g = 0.0, b = 0.0, op = 0.0
         for (i, blob) in ambient.blobs.enumerated() {
             r += weights[i] * blob.color.r; g += weights[i] * blob.color.g; b += weights[i] * blob.color.b
             op += weights[i] * blob.opacity
         }
-        let a = min(max(o * op * ambient.overallOpacity * material.ambientLighting, 0), 1)
+        let a = min(max(softened(extra, ambient.softness) * op * ambient.overallOpacity * material.ambientLighting, 0), 1)
         return blend(base, vibrant(RGBA(r, g, b), material.vibrancy), a, ambient.blend)
     }
 
