@@ -123,6 +123,8 @@ final class LiquidMergeTests: XCTestCase {
                 Blob(color: RGBA(1, 1, 1), size: 0.16, x: 0.66, y: 0.5, irregularity: 0, seed: 2),
             ], shape: .round, irregularity: 0, profile: .even, blobBlur: 0, softness: 0.4, gradientLighting: 0)
             a.animated = false
+            a.movementRange = 0          // keep blobs exactly at their home positions
+            a.animationIntensity = 0     // and at their exact size
             a.overallOpacity = 1
             a.mergesLikeLiquid = liquid
             let m = MaterialSettings(baseColor: RGBA(0, 0, 0), glassTint: RGBA(0, 0, 0), glassOpacity: 0, matte: 0,
@@ -141,6 +143,8 @@ final class LiquidMergeTests: XCTestCase {
             Blob(color: RGBA(0, 0, 1), size: 0.2, x: 0.6, y: 0.5, irregularity: 0, seed: 2),
         ], shape: .round, irregularity: 0, profile: .even, blobBlur: 0, gradientLighting: 0)
         a.animated = false
+        a.movementRange = 0
+        a.animationIntensity = 0
         let m = MaterialSettings(baseColor: RGBA(0, 0, 0), glassTint: RGBA(0, 0, 0), glassOpacity: 0, matte: 0,
                                  blurRadius: 0, frost: 0, vibrancy: 0, grain: 0, reflection: 0)
         let out = AmbientRasterizer.render(width: 100, height: 100, ambient: a, material: m, time: 0, isDark: true)
