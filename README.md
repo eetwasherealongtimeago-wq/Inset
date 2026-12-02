@@ -132,7 +132,9 @@ tab page, which is otherwise just a centred search field. Websites are never cov
 
 Each blob has a **radial opacity profile**. By default the centre is mostly transparent, opacity
 builds through the middle, peaks in the outer region and fades smoothly at the edge — so you see
-diffused light rather than solid circles. Settings → Appearance has a visual profile editor
+diffused light rather than solid circles. When two blobs drift close together they **merge like liquid**: a neck of
+colour grows between them and their colours blend, the way droplets of water join (toggle and
+merge distance in Settings → Appearance → Animated Background, next to **Movement Speed**). Settings → Appearance has a visual profile editor
 (drag points, add and remove them, type exact values), per-blob colour/size/position/opacity,
 shape and motion controls, and independent glass opacity, blur, matte, frost, saturation,
 brightness, vibrancy, grain, reflection, borders, corners and shadows — separately for light and
