@@ -1,0 +1,11 @@
+name: Build
+on:
+  push:
+    branches: ["**"]
+jobs:
+  core-linux:
+    runs-on: ubuntu-latest
+    container: swift:5.10-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --parallel
