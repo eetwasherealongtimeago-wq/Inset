@@ -48,6 +48,21 @@ enum DemoMode {
                             if chain.count > 8 { break }
                         }
                         Log.info("pane \(i) first=\(pane.view.window?.firstResponder === pane.view): " + chain.joined(separator: " < "))
+                        let inWindow = pane.view.convert(pane.view.bounds, to: nil)
+                        Log.info("pane \(i) window rect \(inWindow) visible \(pane.view.visibleRect)")
+                        if let host = pane.view.superview?.superview?.superview {
+                            for sub in host.subviews {
+                                Log.info("  sibling \(type(of: sub)) \(sub.convert(sub.bounds, to: nil)) hidden=\(sub.isHidden)")
+                            }
+                        }
+                        // What the view itself draws, independent of compositing.
+                        if let rep = pane.view.bitmapImageRepForCachingDisplay(in: pane.view.bounds) {
+                            pane.view.cacheDisplay(in: pane.view.bounds, to: rep)
+                            if let png = rep.representation(using: .png, properties: [:]) {
+                                try? png.write(to: URL(fileURLWithPath: "/tmp/inset-pane\(i).png"))
+                            }
+                        }
+                    }
                     }
                 }
             case "settings":
