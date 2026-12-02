@@ -71,6 +71,10 @@ final class TerminalView: NSView, NSTextInputClient, NSMenuItemValidation {
         super.init(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
         wantsLayer = true
         layer?.drawsAsynchronously = true
+        // macOS 14 stopped clipping views to their bounds by default; a split pane
+        // would otherwise paint its translucent background over its neighbour.
+        if #available(macOS 14.0, *) { clipsToBounds = true }
+        layer?.masksToBounds = true
         setFontSize(fontSize)
         registerForDraggedTypes([.fileURL, .string])
         lastHistoryCount = emulator.scrollback.count + emulator.discardedLineCount
@@ -300,7 +304,7 @@ final class TerminalView: NSView, NSTextInputClient, NSMenuItemValidation {
     override func draw(_ dirtyRect: NSRect) {
         let baseBackground = emulator.reverseVideo ? palette.foreground : palette.background
         baseBackground.setFill()
-        dirtyRect.fill(using: .copy)
+        dirtyRect.intersection(bounds).fill(using: .copy)
 
         let first = firstVisibleLine
         let total = emulator.totalLineCount

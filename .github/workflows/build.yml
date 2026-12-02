@@ -116,11 +116,6 @@ jobs:
           run_demo palette-dark palette dark
           run_demo collapsed-light collapsed light
           run_demo split-dark split dark
-          for i in 0 1; do
-            if [ -f /tmp/inset-pane$i.png ]; then
-              cp /tmp/inset-pane$i.png dist/screens/pane$i.png
-            fi
-          done
           for f in dist/screens/*.png; do
             [ -f "$f" ] || continue
             sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null

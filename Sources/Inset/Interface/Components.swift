@@ -239,6 +239,8 @@ struct HostedView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let container = NSView()
         container.wantsLayer = true
+        container.layer?.masksToBounds = true
+        if #available(macOS 14.0, *) { container.clipsToBounds = true }
         return container
     }
 

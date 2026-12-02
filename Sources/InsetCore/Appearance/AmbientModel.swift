@@ -257,7 +257,7 @@ public struct AmbientSettings: Codable, Hashable, Sendable {
     public init(enabled: Bool = true, animated: Bool = true, blobs: [Blob], shape: BlobShape = .organic,
                 irregularity: Double = 0.45, deformationSpeed: Double = 1, movementSpeed: Double = 1,
                 movementRange: Double = 0.16, direction: MotionDirection = .drift, overallOpacity: Double = 0.85,
-                profile: BlobProfile = .hollow, blobBlur: Double = 0.45, softness: Double = 0.6,
+                profile: BlobProfile = .hollow, blobBlur: Double = 0.55, softness: Double = 0.6,
                 blend: BlobBlend = .normal, animationIntensity: Double = 0.7, gradientLighting: Double = 0.35) {
         self.enabled = enabled
         self.animated = animated
