@@ -11,12 +11,16 @@ on:
         description: "Publish a GitHub Release (tag v<VERSION>) with the DMG, app zip and installer"
         type: boolean
         default: false
+      runner:
+        description: "macOS runner label (macos-15 = Apple Silicon; macos-15-intel if Apple Silicon runners are busy)"
+        type: string
+        default: macos-15
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -32,8 +36,8 @@ jobs:
         run: swift test --parallel
 
   macos:
-    name: App (macOS, Apple Silicon)
-    runs-on: macos-15
+    name: App (macOS)
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     env:
       RELEASE_BUILD: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release }}
     steps:
@@ -78,7 +82,8 @@ jobs:
           BUNDLE_ID: ${{ vars.BUNDLE_ID || 'app.inset.Inset' }}
         run: |
           # Universal (Apple Silicon + Intel) for releases; Apple Silicon only for quick branch builds.
-          if [ "$RELEASE_BUILD" = "true" ]; then export ARCHS="arm64 x86_64"; else export ARCHS="arm64"; fi
+          # (Intel runners always build universal so the smoke test can run natively.)
+          if [ "$RELEASE_BUILD" = "true" ] || [ "$(uname -m)" = "x86_64" ]; then export ARCHS="arm64 x86_64"; else export ARCHS="arm64"; fi
           scripts/build_app.sh
       - name: Smoke test — launch the real app in each state and capture screenshots
         run: |
