@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Inset (monochrome)</title>
+  <path fill="#000" fill-rule="evenodd" d="M286 250h340a74 74 0 0 1 74 74v96H446a64 64 0 0 0-64 64v180h-96a74 74 0 0 1-74-74V324a74 74 0 0 1 74-74Z"/>
+  <rect x="382" y="420" width="420" height="366" rx="64" fill="#000"/>
+</svg>

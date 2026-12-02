@@ -127,7 +127,6 @@ public struct PanelSettings: Codable, Hashable, Sendable {
     public var unfocused: UnfocusedBehavior = .hide
     public var unfocusedDelay = 0.0
     public var dimOpacity = 0.5
-    public var hideOnClickOutside = true
     public var escapeHides = true
     public var collapsed = CollapsedSettings()
     public var edgeActivation = EdgeActivationSettings()
@@ -389,7 +388,6 @@ public enum PermissionDecision: String, Codable, CaseIterable, Identifiable, Sen
 public struct SitePermissions: Codable, Hashable, Sendable {
     public var camera: PermissionDecision = .ask
     public var microphone: PermissionDecision = .ask
-    public var popups: PermissionDecision = .ask
     public init() {}
 }
 
@@ -571,7 +569,6 @@ public struct PerformanceSettings: Codable, Hashable, Sendable {
 
 public struct AdvancedSettings: Codable, Hashable, Sendable {
     public var logging = false
-    public var checkForUpdates = false
     public init() {}
 }
 

@@ -1,0 +1,59 @@
+import AppKit
+import InsetCore
+
+/// Puts the real app into a known state so CI can take screenshots:
+///   INSET_DEMO=newtab|browser|terminal|settings|collapsed|palette
+///   INSET_APPEARANCE=light|dark (optional)
+@MainActor
+enum DemoMode {
+    static func run(_ mode: String, model: AppModel, controller: PanelController, settings: SettingsWindowController) {
+        let env = ProcessInfo.processInfo.environment
+        if let w = env["INSET_DEMO_WIDTH"].flatMap(Double.init) {
+            model.settings.update { $0.panel.width = w }
+        }
+        runLater(0.6) {
+            switch mode {
+            case "terminal":
+                model.section = .terminal
+                controller.show()
+                runLater(2.0) {
+                    let script = "clear; printf '\\033[1mInset\\033[0m  '; uname -sm; "
+                        + "for i in 1 2 3 4 5 6; do printf \"\\033[3${i}m██\\033[0m \"; done; echo; "
+                        + "printf '\\033[38;2;111;214;230mtrue colour\\033[0m  \\033[1mbold\\033[0m  \\033[4munderline\\033[0m  漢字 ✓\\n'; "
+                        + "ls -la / | head -6; echo $TERM $COLORTERM $TERM_PROGRAM\n"
+                    model.terminals.activeSession?.view.send?(Array(script.utf8))
+                }
+            case "split":
+                model.section = .terminal
+                controller.show()
+                runLater(1.0) { model.terminals.split(.horizontal) }
+            case "settings":
+                let category = env["INSET_DEMO_CATEGORY"].flatMap { InsetConfiguration.Category(rawValue: $0) } ?? .appearance
+                controller.show()
+                runLater(0.5) { settings.show(category: category) }
+            case "collapsed":
+                controller.show()
+                runLater(0.8) { controller.collapse() }
+            case "palette":
+                model.section = .browser
+                controller.show()
+                runLater(0.6) { model.perform(.commandPalette) }
+            case "browser":
+                model.section = .browser
+                controller.show()
+                let url = URL(string: env["INSET_DEMO_URL"] ?? "https://en.wikipedia.org/wiki/Glass")!
+                runLater(0.4) {
+                    model.browser.newTab(url: URL(string: "https://www.swift.org")!, select: false)
+                    model.browser.open(url)
+                }
+            default:
+                model.section = .browser
+                controller.show()
+                runLater(0.6) {
+                    model.browser.fieldText = ""
+                    model.browser.requestSearchFocus()
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,143 @@
+import AppKit
+import Carbon.HIToolbox
+import InsetCore
+
+extension KeyCombo {
+    var carbonModifiers: UInt32 {
+        var m: UInt32 = 0
+        if modifiers.contains(.command) { m |= UInt32(cmdKey) }
+        if modifiers.contains(.option) { m |= UInt32(optionKey) }
+        if modifiers.contains(.control) { m |= UInt32(controlKey) }
+        if modifiers.contains(.shift) { m |= UInt32(shiftKey) }
+        return m
+    }
+
+    init(event: NSEvent) {
+        self.init(event.keyCode, KeyModifiersSet(flags: event.modifierFlags))
+    }
+
+    /// Display string using the active keyboard layout's key names.
+    var display: String {
+        modifiers.symbols + KeyNames.name(for: keyCode)
+    }
+}
+
+extension KeyModifiersSet {
+    init(flags: NSEvent.ModifierFlags) {
+        var m: KeyModifiersSet = []
+        let f = flags.intersection(.deviceIndependentFlagsMask)
+        if f.contains(.command) { m.insert(.command) }
+        if f.contains(.option) { m.insert(.option) }
+        if f.contains(.control) { m.insert(.control) }
+        if f.contains(.shift) { m.insert(.shift) }
+        self = m
+    }
+
+    var eventFlags: NSEvent.ModifierFlags {
+        var f: NSEvent.ModifierFlags = []
+        if contains(.command) { f.insert(.command) }
+        if contains(.option) { f.insert(.option) }
+        if contains(.control) { f.insert(.control) }
+        if contains(.shift) { f.insert(.shift) }
+        return f
+    }
+}
+
+enum KeyNames {
+    static func name(for code: UInt16) -> String {
+        let special: Set<UInt16> = [KeyCode.space, KeyCode.return, KeyCode.tab, KeyCode.delete, KeyCode.escape,
+                                    KeyCode.forwardDelete, KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down,
+                                    KeyCode.home, KeyCode.end, KeyCode.pageUp, KeyCode.pageDown]
+        if special.contains(code) || KeyCode.functionKeys.contains(code) {
+            return KeyCode.fallbackNames[code] ?? "Key \(code)"
+        }
+        if let s = character(for: code), !s.isEmpty, s.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) {
+            return s.uppercased()
+        }
+        return KeyCode.fallbackNames[code] ?? "Key \(code)"
+    }
+
+    /// The character the key produces on the current layout (AZERTY etc. display correctly).
+    private static func character(for keyCode: UInt16) -> String? {
+        guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
+        return data.withUnsafeBytes { buffer -> String? in
+            guard let layout = buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return nil }
+            var deadKeyState: UInt32 = 0
+            var chars = [UniChar](repeating: 0, count: 4)
+            var length = 0
+            let status = UCKeyTranslate(layout, keyCode, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                                        OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, chars.count,
+                                        &length, &chars)
+            guard status == noErr, length > 0 else { return nil }
+            return String(utf16CodeUnits: chars, count: length)
+        }
+    }
+}
+
+/// System-wide hotkeys through the Carbon Event Manager. Unlike a global
+/// NSEvent monitor this needs no Accessibility permission.
+@MainActor
+final class HotKeyCenter {
+    static let shared = HotKeyCenter()
+
+    var onPress: ((ShortcutAction) -> Void)?
+    private var refs: [ShortcutAction: EventHotKeyRef] = [:]
+    private var ids: [UInt32: ShortcutAction] = [:]
+    private var handlerRef: EventHandlerRef?
+    /// Actions whose combination macOS refused (taken by another app or the system).
+    private(set) var failures: Set<ShortcutAction> = []
+
+    private init() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
+            guard let event else { return noErr }
+            var hk = EventHotKeyID()
+            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                           nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+            guard status == noErr else { return status }
+            let id = hk.id
+            Task { @MainActor in
+                if let action = HotKeyCenter.shared.ids[id] { HotKeyCenter.shared.onPress?(action) }
+            }
+            return noErr
+        }, 1, &spec, nil, &handlerRef)
+    }
+
+    /// Registers every global action that has a combination. Returns the failures.
+    @discardableResult
+    func apply(_ settings: ShortcutSettings) -> Set<ShortcutAction> {
+        unregisterAll()
+        var failed = Set<ShortcutAction>()
+        var next: UInt32 = 1
+        for action in ShortcutAction.allCases where action.scope == .global {
+            guard let combo = settings.combo(for: action) else { continue }
+            guard combo.isValidGlobal else { failed.insert(action); continue }
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: OSType(0x494E_5354), id: next) // 'INST'
+            let status = RegisterEventHotKey(UInt32(combo.keyCode), combo.carbonModifiers, id,
+                                             GetApplicationEventTarget(), 0, &ref)
+            if status == noErr, let ref {
+                refs[action] = ref
+                ids[next] = action
+            } else {
+                failed.insert(action)
+                Log.info("Hotkey \(combo.fallbackDisplay) for \(action.rawValue) could not be registered (\(status))")
+            }
+            next += 1
+        }
+        failures = failed
+        return failed
+    }
+
+    func unregisterAll() {
+        for ref in refs.values { UnregisterEventHotKey(ref) }
+        refs.removeAll()
+        ids.removeAll()
+    }
+
+    /// Temporarily releases hotkeys while the user records a new one.
+    func suspend() { unregisterAll() }
+}
+

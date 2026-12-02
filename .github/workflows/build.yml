@@ -1,11 +1,198 @@
 name: Build
+
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub Release (tag v<VERSION>) with the DMG, app zip and installer"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # The terminal engine, PTY layer, configuration, search assistance and ambient
+  # maths are platform-independent and are tested on Linux too.
   core-linux:
+    name: Core tests (Linux)
     runs-on: ubuntu-latest
     container: swift:5.10-jammy
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --parallel
+      - name: Build and test InsetCore
+        run: swift test --parallel
+
+  macos:
+    name: App (macOS, Apple Silicon)
+    runs-on: macos-15
+    env:
+      RELEASE_BUILD: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Toolchain
+        run: |
+          sw_vers
+          swift --version
+          uname -m
+      - name: Unit tests
+        run: swift test --parallel
+      # Developer ID signing turns on automatically when these repository secrets exist:
+      #   MACOS_CERT_P12 (base64 of the exported .p12), MACOS_CERT_PASSWORD
+      # Without them the app is ad-hoc signed (installable with install.sh).
+      - name: Import signing certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERT_P12" ]; then
+            echo "No signing certificate configured — building ad-hoc signed."
+            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')"
+          if [ -z "$IDENTITY" ]; then echo "No 'Developer ID Application' identity in the certificate"; exit 1; fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+      - name: Build app bundle
+        env:
+          BUNDLE_ID: ${{ vars.BUNDLE_ID || 'app.inset.Inset' }}
+        run: |
+          # Universal (Apple Silicon + Intel) for releases; Apple Silicon only for quick branch builds.
+          if [ "$RELEASE_BUILD" = "true" ]; then export ARCHS="arm64 x86_64"; else export ARCHS="arm64"; fi
+          scripts/build_app.sh
+      - name: Smoke test — launch the real app in each state and capture screenshots
+        run: |
+          mkdir -p dist/screens
+          run_demo() {
+            local name="$1" mode="$2" appearance="$3"; shift 3
+            env INSET_DEMO="$mode" INSET_APPEARANCE="$appearance" INSET_LOG=1 "$@" \
+              ./dist/Inset.app/Contents/MacOS/Inset > "dist/screens/$name.log" 2>&1 &
+            local pid=$!
+            sleep 9
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "::error::Inset exited during launch ($name)"; cat "dist/screens/$name.log"; return 1
+            fi
+            screencapture -x "dist/screens/$name.png" || echo "screencapture unavailable"
+            kill "$pid"; wait "$pid" 2>/dev/null || true
+            echo "--- $name"; cat "dist/screens/$name.log"
+          }
+          for appearance in light dark; do
+            run_demo "newtab-$appearance" newtab "$appearance"
+            run_demo "terminal-$appearance" terminal "$appearance"
+            run_demo "browser-$appearance" browser "$appearance"
+            run_demo "settings-$appearance" settings "$appearance"
+          done
+          run_demo palette-dark palette dark
+          run_demo collapsed-light collapsed light
+          run_demo split-dark split dark
+          for f in dist/screens/*.png; do
+            [ -f "$f" ] || continue
+            sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+          done
+          ls -la dist/screens
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inset-screenshots
+          path: |
+            dist/screens/*.jpg
+            dist/screens/*.log
+          if-no-files-found: ignore
+      - name: Install create-dmg
+        run: brew install create-dmg || echo "create-dmg unavailable; a plain DMG will be built"
+      # Notarization runs when APPLE_ID, APPLE_TEAM_ID and APPLE_APP_PASSWORD secrets exist
+      # (and the app was Developer ID signed above).
+      - name: Package DMG (notarize when configured)
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/make_dmg.sh
+      - name: Screenshot the installer window
+        continue-on-error: true
+        run: |
+          hdiutil attach "dist/Inset-$(cat VERSION).dmg" -nobrowse -mountpoint /Volumes/Inset >/dev/null
+          open /Volumes/Inset; sleep 4
+          screencapture -x dist/screens/dmg.png
+          osascript -e 'tell application "Finder" to close every window' || true
+          hdiutil detach /Volumes/Inset >/dev/null || true
+          sips -Z 1400 -s format jpeg -s formatOptions 70 dist/screens/dmg.png --out dist/screens/dmg.jpg >/dev/null
+      - name: Test the installer script against the freshly built app
+        run: |
+          ditto -c -k --keepParent dist/Inset.app dist/Inset.app.zip
+          # Serve the zip locally and point the installer at it.
+          mkdir -p "$RUNNER_TEMP/srv/latest/download"
+          cp dist/Inset.app.zip "$RUNNER_TEMP/srv/latest/download/"
+          sed -e "s#https://github.com/\$REPO/releases/latest/download#file://$RUNNER_TEMP/srv/latest/download#" install.sh > "$RUNNER_TEMP/install-test.sh"
+          bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --no-open
+          test -x "$RUNNER_TEMP/Apps/Inset.app/Contents/MacOS/Inset"
+          codesign --verify --strict "$RUNNER_TEMP/Apps/Inset.app"
+          bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --uninstall
+          test ! -e "$RUNNER_TEMP/Apps/Inset.app"
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inset-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inset-app
+          path: dist/Inset.app.zip
+      - name: Upload installer screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inset-installer-screenshot
+          path: dist/screens/dmg.jpg
+          if-no-files-found: ignore
+      - name: Publish GitHub Release
+        if: env.RELEASE_BUILD == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(cat VERSION)"
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in v*) ;; *) TAG="v$VERSION" ;; esac
+          cp "dist/Inset-$VERSION.dmg" dist/Inset.dmg
+          if [ "$SIGN_IDENTITY" = "-" ]; then
+            NOTE="This build isn't signed by Apple, so use the one-line installer above (no security prompts). If you use the DMG instead, open **Read Me First** inside it."
+          else
+            NOTE="Signed with Developer ID and notarized by Apple — the DMG opens normally."
+          fi
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" dist/Inset.dmg "dist/Inset-$VERSION.dmg" dist/Inset.app.zip install.sh \
+            --target "$GITHUB_SHA" --title "Inset $VERSION" \
+            --notes "### Install
+
+          Open **Terminal** and paste:
+
+          \`\`\`
+          curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/install.sh | bash
+          \`\`\`
+
+          Then press **⌘⇧Space** to show or hide Inset. Run the same command later to update; settings are kept.
+
+          $NOTE
+
+          Requires macOS 13 or later. Universal: Apple Silicon and Intel."

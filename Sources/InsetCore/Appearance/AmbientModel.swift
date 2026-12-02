@@ -113,7 +113,8 @@ public struct BlobProfile: Codable, Hashable, Sendable {
 
     /// Evaluation shared with the CPU renderer. The GPU shader mirrors it exactly.
     public static func evaluate(stops: [OpacityStop], rho: Double, fadeStart: Double, fadeEnd: Double, curve: FalloffCurve) -> Double {
-        guard rho >= 0, !stops.isEmpty else { return 0 }
+        guard !stops.isEmpty else { return 0 }
+        let rho = max(rho, 0)
         if rho >= 1 || rho >= fadeEnd { return 0 }
         var value: Double
         if rho <= stops[0].position {
