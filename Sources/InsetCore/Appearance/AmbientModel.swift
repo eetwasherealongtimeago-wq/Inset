@@ -270,7 +270,7 @@ public struct AmbientSettings: Codable, Hashable, Sendable {
 
     /// Smoothing width of the liquid union (in blob radii). Larger = blobs reach for
     /// each other from further away and form wider bridges.
-    public var liquidSmoothness: Double { 0.05 + mergeReach * 0.35 }
+    public var liquidSmoothness: Double { 0.1 + mergeReach * 0.6 }
 
     public init(enabled: Bool = true, animated: Bool = true, blobs: [Blob], shape: BlobShape = .organic,
                 irregularity: Double = 0.45, deformationSpeed: Double = 1, movementSpeed: Double = 1,
@@ -518,7 +518,7 @@ public enum AmbientRasterizer {
         guard ambient.blobs.count > 1 else { return base }
         let p = ambient.profile
         var rhos: [Double] = []
-        var strongest = 0.0
+        var own: [Double] = []
         for (i, blob) in ambient.blobs.enumerated() {
             let f = frames[i]
             let dx = (fx - f.x) * Double(w) / scale
@@ -529,12 +529,15 @@ public enum AmbientRasterizer {
                                                   shape: ambient.shape, intensity: ambient.animationIntensity)
             let rho = sqrt(dx * dx + dy * dy) / (f.radius * shape)
             rhos.append(rho)
-            strongest = max(strongest, BlobProfile.evaluate(stops: stops, rho: rho, fadeStart: p.fadeStart,
-                                                            fadeEnd: p.fadeEnd, curve: p.curve))
+            own.append(BlobProfile.evaluate(stops: stops, rho: rho, fadeStart: p.fadeStart, fadeEnd: p.fadeEnd, curve: p.curve))
         }
         let (rho, weights) = smoothUnion(rhos, k: ambient.liquidSmoothness)
-        guard rho - 2 * blurSpan < 1, let nearest = rhos.min() else { return base }
-        // Only outside the blobs' bright regions.
+        guard rho - 2 * blurSpan < 1 else { return base }
+        // What the blobs already show here (blended smoothly, so no crease where they meet).
+        var strongest = 0.0
+        for i in own.indices { strongest += weights[i] * own[i] }
+        // Only outside the blobs' bright regions (a tight smooth minimum, again crease-free).
+        let nearest = smoothUnion(rhos, k: 0.08).rho
         let gateT = min(max((nearest - p.fadeStart * 0.85) / max(1 - p.fadeStart * 0.85, 1e-3), 0), 1)
         let gate = gateT * gateT * (3 - 2 * gateT)
         guard gate > 0 else { return base }

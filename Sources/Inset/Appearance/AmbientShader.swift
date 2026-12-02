@@ -124,7 +124,6 @@ enum AmbientShader {
             float vib = u[18];
             float rhos[8];
             float nearest = 1e9;
-            float strongest = 0.0;
             for (int i = 0; i < 8; i++) { rhos[i] = 1e9; }
             for (int i = 0; i < 8; i++) {
                 if (i >= count) break;
@@ -145,7 +144,6 @@ enum AmbientShader {
                 rhos[i] = rho;
                 nearest = min(nearest, rho);
                 if (rho - 2.0 * span >= 1.0) continue;
-                strongest = max(strongest, profileEval(u, rho));
                 float o = profileEval(u, rho - 2.0 * span)
                         + 4.0 * profileEval(u, rho - span)
                         + 6.0 * profileEval(u, rho)
@@ -162,19 +160,24 @@ enum AmbientShader {
             if (u[152] > 0.5 && count > 1) {
                 // Liquid bridges between nearby blobs (smooth union, outside their bright regions).
                 float kk = max(u[153], 1e-4);
-                float esum = 0.0, op = 0.0;
+                float esum = 0.0, op = 0.0, own = 0.0, tsum = 0.0;
                 float3 csum = float3(0.0);
                 for (int i = 0; i < 8; i++) {
                     if (i >= count) break;
                     int b = 56 + i * 12;
-                    float e = exp(-(min(rhos[i], nearest + 40.0 * kk) - nearest) / kk);
+                    float d = min(rhos[i], nearest + 40.0 * kk) - nearest;
+                    float e = exp(-d / kk);
                     esum += e;
                     csum += e * float3(u[b + 4], u[b + 5], u[b + 6]);
                     op += e * u[b + 7];
+                    own += e * profileEval(u, rhos[i]);
+                    tsum += exp(-min(d, 3.0) / 0.08);
                 }
                 float rho = nearest - kk * log(esum);
+                float strongest = own / esum;
+                float softNearest = nearest - 0.08 * log(tsum);
                 float fs = u[37] * 0.85;
-                float gt = clamp((nearest - fs) / max(1.0 - fs, 1e-3), 0.0, 1.0);
+                float gt = clamp((softNearest - fs) / max(1.0 - fs, 1e-3), 0.0, 1.0);
                 float gate = gt * gt * (3.0 - 2.0 * gt);
                 if (gate > 0.0 && rho - 2.0 * span < 1.0) {
                     float o = profileEval(u, rho - 2.0 * span)
