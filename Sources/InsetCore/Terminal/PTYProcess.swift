@@ -40,6 +40,8 @@ public final class PTYProcess {
     private let stateLock = NSLock()
     private var closed = false
     private var started = false
+    /// Touched only on readQueue.
+    private var eofSeen = false
 
     /// Raw bytes from the terminal.
     public var onOutput: ((Data) -> Void)?
@@ -81,7 +83,11 @@ public final class PTYProcess {
         self.pid = childPid
         self.readSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: readQueue)
         readSource.setEventHandler { [weak self] in self?.drain() }
-        readSource.setCancelHandler { [fd] in close(fd) }
+        // Close on the write queue so the descriptor can't be closed (and its
+        // number reused) while a write to it is still in flight.
+        readSource.setCancelHandler { [fd, writeQueue] in
+            writeQueue.async { _ = close(fd) }
+        }
     }
 
     /// Begins reading output. Call once, after `onOutput` / `onExit` are set,
@@ -99,6 +105,7 @@ public final class PTYProcess {
     }
 
     private func drain() {
+        if eofSeen { return }
         var buffer = [UInt8](repeating: 0, count: 65_536)
         var collected = Data()
         while true {
@@ -111,7 +118,11 @@ public final class PTYProcess {
             if n < 0 && (errno == EAGAIN || errno == EINTR) { break }
             // EOF or EIO: the slave side has been closed — the child is gone.
             if !collected.isEmpty { deliver(collected) }
-            finish()
+            // Cancel outside this event handler invocation.
+            if !eofSeen {
+                eofSeen = true
+                readQueue.async { [weak self] in self?.finish() }
+            }
             return
         }
         if !collected.isEmpty { deliver(collected) }
