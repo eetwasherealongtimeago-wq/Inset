@@ -74,7 +74,7 @@ final class HumanTypingTests: XCTestCase {
 
 final class MacroTests: XCTestCase {
     func sample() -> Macro {
-        Macro(name: "M", events: [
+        var m = Macro(name: "M", events: [
             MacroEvent(kind: .keyDown, keyCode: KeyCode.h, characters: "h", delay: 0),
             MacroEvent(kind: .keyUp, keyCode: KeyCode.h, delay: 0.1),
             MacroEvent(kind: .keyDown, keyCode: KeyCode.i, characters: "i", delay: 0.2),
@@ -83,6 +83,8 @@ final class MacroTests: XCTestCase {
             MacroEvent(kind: .keyUp, keyCode: KeyCode.c, flags: MacroEvent.commandMask, delay: 0.1),
             MacroEvent(kind: .keyDown, keyCode: KeyCode.return, characters: "\r", delay: 0.2),
         ])
+        m.recorded = Date(timeIntervalSince1970: 1_800_000_000)   // whole seconds survive saving
+        return m
     }
 
     func testReadable() {
