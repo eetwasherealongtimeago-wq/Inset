@@ -226,6 +226,7 @@ private struct ActionEditor: View {
             Button("Delete", role: .destructive, action: onDelete)
         }
 
+        Color.clear.frame(height: 0).id("demo-anchor")
         SettingsSection(title: "Steps", footer: "Steps run from top to bottom. Drag a step by its number to reorder it. In any text you can use "
                         + WorkflowTemplate.variables.map(\.0).joined(separator: " ")
                         + " — in commands they are quoted automatically.") {

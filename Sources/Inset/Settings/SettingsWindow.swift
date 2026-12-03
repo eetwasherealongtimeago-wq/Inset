@@ -47,7 +47,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 640),
+        let tall = ProcessInfo.processInfo.environment["INSET_DEMO"] != nil   // CI screenshots
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: tall ? 920 : 640),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = "Inset Settings"
@@ -57,7 +58,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         w.minSize = NSSize(width: 720, height: 480)
         w.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         w.delegate = self
-        w.setFrameAutosaveName("InsetSettings")
+        if !tall { w.setFrameAutosaveName("InsetSettings") }
         let root = SettingsRoot()
             .environmentObject(model)
             .environmentObject(model.settings)

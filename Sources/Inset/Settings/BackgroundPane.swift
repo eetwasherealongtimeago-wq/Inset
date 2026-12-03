@@ -84,7 +84,7 @@ struct BackgroundPane: View {
 
             if let bg = background.wrappedValue {
                 canvas(bg)
-                layersSection(bg)
+                layersSection(bg).id("demo-anchor")
                 if let id = selectedLayer, let index = bg.layers.firstIndex(where: { $0.id == id }) {
                     LayerInspector(layer: layerBinding(index), isDark: isDark, material: profile.material,
                                    onReplacePhoto: { replacePhoto(id) })
@@ -98,6 +98,9 @@ struct BackgroundPane: View {
             if let message {
                 Text(message).font(t.caption).foregroundStyle(t.textTertiary)
             }
+        }
+        .onAppear {
+            if selectedLayer == nil { selectedLayer = background.wrappedValue?.layers.first?.id }
         }
         .sheet(item: $renaming) { bg in
             VStack(alignment: .leading, spacing: 12) {

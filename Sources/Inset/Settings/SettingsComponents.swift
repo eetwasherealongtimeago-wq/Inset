@@ -222,6 +222,7 @@ struct SettingsPage<Content: View>: View {
     @State private var confirmReset = false
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
@@ -239,6 +240,13 @@ struct SettingsPage<Content: View>: View {
             .padding(.vertical, 20)
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onAppear {
+            // CI screenshots: INSET_DEMO_SCROLL=1 scrolls to the page's "demo-anchor".
+            if ProcessInfo.processInfo.environment["INSET_DEMO_SCROLL"] != nil {
+                runLater(0.6) { proxy.scrollTo("demo-anchor", anchor: .top) }
+            }
+        }
         }
         .confirmationDialog("Reset \(category.title) settings to their defaults?", isPresented: $confirmReset) {
             Button("Reset", role: .destructive) { settings.reset(category) }

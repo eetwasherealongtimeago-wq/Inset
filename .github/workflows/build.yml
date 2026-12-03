@@ -118,6 +118,8 @@ jobs:
           run_demo split-dark split dark
           run_demo custombg-dark custombg dark
           run_demo actions-light actions light
+          run_demo layers-dark custombg dark INSET_DEMO_SCROLL=1
+          run_demo blocks-light actions light INSET_DEMO_SCROLL=1
           for f in dist/screens/*.png; do
             [ -f "$f" ] || continue
             sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
