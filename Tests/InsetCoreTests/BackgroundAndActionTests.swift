@@ -164,7 +164,8 @@ final class WorkflowTests: XCTestCase {
         let b = Workflow(name: "B", shortcut: KeyCombo(KeyCode.j, [.command, .option]))
         let c = Workflow(name: "C", shortcut: KeyCombo(KeyCode.j, [.command, .option]))
         settings.workflows = [a, b, c]
-        XCTAssertEqual(settings.conflicts(for: a, shortcuts: ShortcutSettings()), [])   // ⌘T is browser/terminal scoped
+        // In-app actions overlap the browser and terminal shortcuts, so ⌘T is reported.
+        XCTAssertEqual(settings.conflicts(for: a, shortcuts: ShortcutSettings()), ["New Tab", "New Session"])
         var global = a
         global.shortcut = KeyCombo(KeyCode.space, [.command, .shift])
         global.global = true
