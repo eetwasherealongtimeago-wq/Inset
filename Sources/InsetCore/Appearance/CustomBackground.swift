@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Layer kinds
 
 public enum LayerKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case image, gradient, color, blobs, noise, glass
+    case image, gradient, color, blobs, noise, glass, shape, text, video
     public var id: String { rawValue }
     public var title: String {
         switch self {
@@ -13,6 +13,9 @@ public enum LayerKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .blobs: return "Blobs"
         case .noise: return "Grain"
         case .glass: return "Frosted Glass"
+        case .shape: return "Shape"
+        case .text: return "Text"
+        case .video: return "Video"
         }
     }
     public var symbol: String {
@@ -23,6 +26,9 @@ public enum LayerKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .blobs: return "aqi.medium"
         case .noise: return "circle.dotted"
         case .glass: return "square.on.square.squareshape.controlhandles"
+        case .shape: return "square.on.circle"
+        case .text: return "textformat"
+        case .video: return "film"
         }
     }
     public var summary: String {
@@ -33,6 +39,9 @@ public enum LayerKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .blobs: return "Drifting colour blobs that merge like liquid."
         case .noise: return "Fine film grain."
         case .glass: return "Frosts everything below it."
+        case .shape: return "A rectangle, ellipse, polygon or star with fill, outline and glow."
+        case .text: return "A line or two of text in any style."
+        case .video: return "A looping, muted video clip."
         }
     }
 }
@@ -236,6 +245,18 @@ public struct BackgroundLayer: Codable, Hashable, Identifiable, Sendable {
     public var grain: Double           // noise amount 0...1
     public var glassTint: RGBA
     public var glassStrength: Double   // 0...1 (frost thickness)
+    // Added in 1.3 — optional so older files still load.
+    public var shape: ShapeSpec?
+    public var text: TextSpec?
+    public var video: VideoSpec?
+    /// Position, size and rotation for layers that don't keep their own (shapes, text, video, full-bleed layers).
+    public var placement: LayerPlacement?
+    /// Keyframed properties, played on the background's timeline.
+    public var tracks: [KeyframeTrack]?
+    /// How the layer reacts to the pointer.
+    public var interaction: LayerInteraction?
+    /// Locked layers can't be selected or moved on the editor canvas.
+    public var locked: Bool?
 
     public init(id: UUID = UUID(), name: String? = nil, kind: LayerKind, visible: Bool = true, opacity: Double = 1,
                 blend: LayerBlend = .normal, blur: Double = 0, animation: LayerAnimation = LayerAnimation(),
@@ -261,8 +282,17 @@ public struct BackgroundLayer: Codable, Hashable, Identifiable, Sendable {
 
     public var isAnimated: Bool {
         guard visible else { return false }
+        if kind == .video { return true }
+        if hasKeyframes || isInteractive { return true }
         if kind == .blobs { return blobs?.animated ?? false }
         return animation.motion != .none && animation.speed > 0
+    }
+
+    /// Needs a clock tick to draw (motion presets, keyframes, pointer effects). Videos and blobs run their own clocks.
+    public var needsClock: Bool {
+        guard visible else { return false }
+        if hasKeyframes || isInteractive { return true }
+        return kind != .blobs && animation.motion != .none && animation.speed > 0
     }
 }
 
@@ -280,10 +310,21 @@ public struct CustomBackground: Codable, Hashable, Identifiable, Sendable {
         self.layers = layers
     }
 
-    public var isAnimated: Bool { layers.contains { $0.isAnimated } }
+    /// Keyframe timeline settings (duration and looping). Optional so older files still load.
+    public var timeline: BackgroundTimeline?
 
-    /// Every image file the background refers to.
-    public var assetIDs: [String] { layers.compactMap { $0.image?.assetID } }
+    public var timing: BackgroundTimeline {
+        get { timeline ?? BackgroundTimeline() }
+        set { timeline = newValue }
+    }
+
+    public var isAnimated: Bool { layers.contains { $0.isAnimated } }
+    public var needsClock: Bool { layers.contains { $0.needsClock } }
+    public var isInteractive: Bool { layers.contains { $0.visible && $0.isInteractive } }
+    public var hasKeyframes: Bool { layers.contains { $0.hasKeyframes } }
+
+    /// Every image and video file the background refers to.
+    public var assetIDs: [String] { layers.flatMap { [$0.image?.assetID, $0.video?.assetID].compactMap { $0 } } }
 
     /// A sensible starting point built from the current theme.
     public static func starter(from profile: ThemeProfile) -> CustomBackground {
@@ -301,6 +342,7 @@ public struct CustomBackground: Codable, Hashable, Identifiable, Sendable {
         var c = self
         for i in c.layers.indices {
             if let old = c.layers[i].image?.assetID, let new = map[old] { c.layers[i].image?.assetID = new }
+            if let old = c.layers[i].video?.assetID, let new = map[old] { c.layers[i].video?.assetID = new }
         }
         return c
     }
@@ -327,6 +369,10 @@ public struct CustomBackground: Codable, Hashable, Identifiable, Sendable {
         var copy = layers[i]
         copy.id = UUID()
         copy.name += " Copy"
+        if var tracks = copy.tracks {
+            for t in tracks.indices { for k in tracks[t].keyframes.indices { tracks[t].keyframes[k].id = UUID() } }
+            copy.tracks = tracks
+        }
         layers.insert(copy, at: i + 1)
         return copy.id
     }
