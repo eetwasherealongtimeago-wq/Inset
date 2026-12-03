@@ -175,6 +175,7 @@ jobs:
           test -x "$RUNNER_TEMP/Apps/Inset.app/Contents/MacOS/Inset"
           codesign --verify --strict "$RUNNER_TEMP/Apps/Inset.app"
           codesign -dv "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | grep -E "Authority|Signature|Identifier" || true
+          echo "--- local signing log"; cat "$HOME/Library/Application Support/Inset/Signing/signing.log" || true
           codesign -d -r- "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | tail -1 || true
           # A second install reuses the same local certificate (same designated requirement).
           REQ1="$(codesign -d -r- "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | tail -1)"

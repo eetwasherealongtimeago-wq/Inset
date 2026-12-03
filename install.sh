@@ -63,6 +63,7 @@ quit_running() {
 SIGN_DIR="$HOME/Library/Application Support/$APP_NAME/Signing"
 SIGN_NAME="Inset Local Signing"
 SIGN_KEYCHAIN="$SIGN_DIR/signing.keychain-db"
+SIGN_LOG="$SIGN_DIR/signing.log"
 
 sign_locally() {
     local app="$1"
@@ -73,8 +74,9 @@ sign_locally() {
     if (
         pwfile="$SIGN_DIR/keychain-password"
         mkdir -p "$SIGN_DIR" && chmod 700 "$SIGN_DIR" || exit 1
+        : >"$SIGN_LOG"
         if [ ! -f "$SIGN_KEYCHAIN" ] || [ ! -s "$pwfile" ]; then
-            security delete-keychain "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
+            security delete-keychain "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || true
             rm -f "$SIGN_KEYCHAIN"
             ( umask 077; /usr/bin/openssl rand -hex 24 > "$pwfile" ) || exit 1
             pw="$(cat "$pwfile")"
@@ -91,20 +93,24 @@ keyUsage = critical,digitalSignature
 extendedKeyUsage = critical,codeSigning
 CNF
             /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$SIGN_DIR/cert.cnf" \
-                -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/cert.pem" >/dev/null 2>&1 || exit 1
+                -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/cert.pem" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
             /usr/bin/openssl pkcs12 -export -inkey "$SIGN_DIR/key.pem" -in "$SIGN_DIR/cert.pem" \
-                -out "$SIGN_DIR/identity.p12" -passout "pass:$pw" -name "$SIGN_NAME" >/dev/null 2>&1 || exit 1
+                -out "$SIGN_DIR/identity.p12" -passout "pass:$pw" -name "$SIGN_NAME" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
             rm -f "$SIGN_DIR/key.pem" "$SIGN_DIR/cert.cnf"
-            security create-keychain -p "$pw" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || exit 1
-            security import "$SIGN_DIR/identity.p12" -k "$SIGN_KEYCHAIN" -P "$pw" -T /usr/bin/codesign >/dev/null 2>&1 || exit 1
+            security create-keychain -p "$pw" "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
+            security import "$SIGN_DIR/identity.p12" -k "$SIGN_KEYCHAIN" -P "$pw" -T /usr/bin/codesign >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
             rm -f "$SIGN_DIR/identity.p12"
-            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || true
         fi
         pw="$(cat "$pwfile")"
-        security unlock-keychain -p "$pw" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || exit 1
-        security set-keychain-settings "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
-        codesign --force --sign "$SIGN_NAME" --keychain "$SIGN_KEYCHAIN" --preserve-metadata=entitlements "$app" >/dev/null 2>&1 || exit 1
-        codesign --verify --strict "$app" >/dev/null 2>&1 || exit 1
+        security unlock-keychain -p "$pw" "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
+        security set-keychain-settings "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || true
+        security find-identity -p codesigning "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || true
+        # Sign by the certificate's SHA-1 so the name can't match anything else.
+        ident="$(/usr/bin/openssl x509 -in "$SIGN_DIR/cert.pem" -noout -fingerprint -sha1 2>>"$SIGN_LOG" | sed 's/.*=//; s/://g')"
+        [ -n "$ident" ] || ident="$SIGN_NAME"
+        codesign --force --sign "$ident" --keychain "$SIGN_KEYCHAIN" --preserve-metadata=entitlements "$app" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
+        codesign --verify --strict "$app" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
     ); then
         echo "    Signed for this Mac, so permissions you grant stay granted after updates."
     else
