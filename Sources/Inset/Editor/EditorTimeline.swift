@@ -105,22 +105,14 @@ struct EditorTimeline: View {
         HStack(spacing: 0) {
             Color.clear.frame(width: labelWidth + 8)
             let d = max(editor.duration, 0.1)
-            Canvas { ctx, size in
-                let step: Double = d <= 10 ? 0.5 : (d <= 30 ? 1 : 5)
-                let labelEvery: Double = d <= 10 ? 1 : (d <= 30 ? 5 : 10)
-                var s = 0.0
-                while s <= d + 1e-6 {
-                    let px = CGFloat(s / d) * size.width
-                    let major = abs((s / labelEvery).rounded() * labelEvery - s) < 1e-6
-                    var p = Path()
-                    p.move(to: CGPoint(x: px, y: size.height))
-                    p.addLine(to: CGPoint(x: px, y: size.height - (major ? 9 : 5)))
-                    ctx.stroke(p, with: .color(.secondary.opacity(0.6)), lineWidth: 0.75)
-                    if major {
-                        ctx.draw(Text("\(Int(s))s").font(.system(size: 9)).foregroundColor(.secondary),
-                                 at: CGPoint(x: min(px + 2, size.width - 10), y: 6), anchor: .topLeading)
-                    }
-                    s += step
+            let labelEvery: Double = d <= 10 ? 1 : (d <= 30 ? 5 : 10)
+            ZStack(alignment: .topLeading) {
+                RulerTicks(duration: d, step: d <= 10 ? 0.5 : (d <= 30 ? 1 : 5), labelEvery: labelEvery)
+                    .stroke(t.textTertiary, lineWidth: 0.75)
+                ForEach(Array(stride(from: 0.0, through: d + 1e-6, by: labelEvery)), id: \.self) { s in
+                    Text("\(Int(s.rounded()))s").font(.system(size: 9)).foregroundStyle(t.textTertiary)
+                        .fixedSize()
+                        .offset(x: min(CGFloat(s / d) * width + 2, width - 16), y: 2)
                 }
             }
             .frame(width: width, height: 24)
@@ -199,24 +191,8 @@ struct EditorTimeline: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(t.accent.opacity(0.035))
                 // The value curve, for a sense of the motion.
-                let duration = editor.duration
-                let accent = t.accent
-                Canvas { ctx, size in
-                    let r = track.property.range
-                    let lo = track.keyframes.map(\.value).min() ?? r.lowerBound
-                    let hi = track.keyframes.map(\.value).max() ?? r.upperBound
-                    let span = max(hi - lo, 1e-6)
-                    var p = Path()
-                    let n = 80
-                    for i in 0...n {
-                        let tm = Double(i) / Double(n) * duration
-                        let v = track.value(at: tm) ?? 0
-                        let pt = CGPoint(x: CGFloat(i) / CGFloat(n) * size.width,
-                                         y: size.height - 4 - CGFloat((v - lo) / span) * (size.height - 8))
-                        if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                    }
-                    ctx.stroke(p, with: .color(accent.opacity(0.45)), lineWidth: 1)
-                }
+                TrackCurve(track: track, duration: editor.duration)
+                    .stroke(t.accent.opacity(0.45), lineWidth: 1)
                 .allowsHitTesting(false)
                 ForEach(track.keyframes) { key in
                     KeyframeDiamond(key: key, layerID: layer.id, width: width, compact: false)
@@ -288,4 +264,45 @@ private struct LaneKey: Identifiable {
     let property: AnimatableProperty
     let key: InsetCore.Keyframe
     var id: UUID { key.id }
+}
+
+private struct RulerTicks: Shape {
+    let duration: Double
+    let step: Double
+    let labelEvery: Double
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        var s = 0.0
+        while s <= duration + 1e-6 {
+            let x = rect.minX + CGFloat(s / duration) * rect.width
+            let major = abs((s / labelEvery).rounded() * labelEvery - s) < 1e-6
+            p.move(to: CGPoint(x: x, y: rect.maxY))
+            p.addLine(to: CGPoint(x: x, y: rect.maxY - (major ? 9 : 5)))
+            s += step
+        }
+        return p
+    }
+}
+
+/// The value of one property over the timeline, scaled to the lane.
+private struct TrackCurve: Shape {
+    let track: InsetCore.KeyframeTrack
+    let duration: Double
+
+    func path(in rect: CGRect) -> Path {
+        let values = track.keyframes.map(\.value)
+        let lo = values.min() ?? 0, hi = values.max() ?? 1
+        let span = max(hi - lo, 1e-6)
+        var p = Path()
+        let n = 80
+        for i in 0...n {
+            let tm = Double(i) / Double(n) * duration
+            let v = track.value(at: tm) ?? 0
+            let pt = CGPoint(x: rect.minX + CGFloat(i) / CGFloat(n) * rect.width,
+                             y: rect.maxY - 4 - CGFloat((v - lo) / span) * (rect.height - 8))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
+    }
 }

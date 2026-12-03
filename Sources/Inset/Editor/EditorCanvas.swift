@@ -144,20 +144,8 @@ struct EditorCanvas: View {
     }
 
     private var checkerboard: some View {
-        Canvas { ctx, size in
-            let s: CGFloat = 12
-            let dark = editor.editingDark
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(dark ? Color(white: 0.09) : Color(white: 0.9)))
-            var p = Path()
-            var y: CGFloat = 0
-            var row = 0
-            while y < size.height {
-                var x: CGFloat = row.isMultiple(of: 2) ? 0 : s
-                while x < size.width { p.addRect(CGRect(x: x, y: y, width: s, height: s)); x += 2 * s }
-                y += s; row += 1
-            }
-            ctx.fill(p, with: .color(dark ? Color(white: 0.11) : Color(white: 0.87)))
-        }
+        Image(decorative: Checkerboard.image(dark: editor.editingDark), scale: 1)
+            .resizable(resizingMode: .tile)
     }
 
     @ViewBuilder private var statusBar: some View {
@@ -280,5 +268,32 @@ private struct SelectionOverlay: View {
                 editor.updateLayer(layer.id) { $0.setValue(.rotation, r, at: time) }
             }
             .onEnded { _ in startRotation = nil; startAngle = nil; editor.endGesture() }
+    }
+}
+
+/// A small checker tile drawn once per appearance (tiled behind the canvas).
+@MainActor
+enum Checkerboard {
+    private static var cache: [Bool: CGImage] = [:]
+
+    static func image(dark: Bool) -> CGImage {
+        if let c = cache[dark] { return c }
+        let n = 24, half = 12
+        let a: UInt8 = dark ? 23 : 230, b: UInt8 = dark ? 28 : 222
+        var bytes = [UInt8](repeating: 255, count: n * n * 4)
+        for y in 0..<n {
+            for x in 0..<n {
+                let v = ((x < half) == (y < half)) ? a : b
+                let i = (y * n + x) * 4
+                bytes[i] = v; bytes[i + 1] = v; bytes[i + 2] = v
+            }
+        }
+        let provider = CGDataProvider(data: Data(bytes) as CFData)!
+        let img = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                          bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                          provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        cache[dark] = img
+        return img
     }
 }
