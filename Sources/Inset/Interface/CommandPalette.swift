@@ -192,6 +192,27 @@ struct CommandPalette: View {
                 runner.stop()
             })
         }
+        let automation = InputAutomation.shared
+        if automation.isBusy {
+            list.append(Entry(id: "stop-automation", group: .action, title: "Stop Recording / Typing", symbol: "stop.circle",
+                              shortcut: settings.config.macros.stopShortcut) { automation.stop() })
+        } else {
+            list.append(Entry(id: "record-macro", group: .action, title: "Record Macro", symbol: "record.circle") {
+                automation.startRecording()
+            })
+            if !settings.config.macros.typerText.isEmpty {
+                list.append(Entry(id: "type-saved", group: .action, title: "Auto-Type Saved Text", symbol: "keyboard",
+                                  shortcut: settings.config.macros.typerShortcut) {
+                    automation.type(settings.config.macros.typerText, settings: settings.config.macros.typing)
+                })
+            }
+        }
+        for macro in settings.config.macros.macros {
+            list.append(Entry(id: "macro-\(macro.id)", group: .action, title: "Play Macro: \(macro.name)",
+                              detail: "\(macro.keyPressCount) keys", symbol: "play.circle", shortcut: macro.shortcut) {
+                automation.play(macro)
+            })
+        }
         for w in settings.config.actions.workflows where w.showInPalette {
             list.append(Entry(id: "run-\(w.id)", group: .action, title: "Run: \(w.name)",
                               detail: "\(w.allSteps.count) step\(w.allSteps.count == 1 ? "" : "s")",

@@ -83,6 +83,17 @@ enum DemoMode {
                 model.section = .browser
                 controller.show()
                 runLater(1.0) { settings.show(category: .background) }
+            case "macros":
+                model.settings.update { c in
+                    c.macros.macros = [Macro(name: "Sign-off", events: [
+                        MacroEvent(kind: .keyDown, keyCode: KeyCode.t, characters: "T"),
+                        MacroEvent(kind: .keyDown, keyCode: KeyCode.h, characters: "hanks!", delay: 0.2),
+                        MacroEvent(kind: .keyDown, keyCode: KeyCode.return, characters: "\r", delay: 0.3),
+                    ], shortcut: KeyCombo(KeyCode.s, [.command, .option, .control]))]
+                    c.macros.typerText = "The quick brown fox jumps over the lazy dog.\nPack my box with five dozen liquor jugs."
+                }
+                controller.show()
+                runLater(0.8) { settings.show(category: .macros) }
             case "actions":
                 model.settings.update { c in
                     c.actions.workflows = Workflow.templates.dropFirst().map { var w = $0.1; w.id = UUID(); return w }

@@ -30,7 +30,7 @@ final class HumanTypingTests: XCTestCase {
         XCTAssertLessThan(HumanTyping.keyFactor("t", "h", layout: l), HumanTyping.keyFactor("t", "b", layout: l))
         XCTAssertGreaterThan(HumanTyping.keyFactor("a", "A", layout: l), HumanTyping.keyFactor("a", "s", layout: l))
         // The same letters are timed differently on another layout.
-        XCTAssertNotEqual(HumanTyping.keyFactor("f", "j", layout: .dvorak), alternating)
+        XCTAssertLessThan(HumanTyping.keyFactor("a", "s", layout: .dvorak), HumanTyping.keyFactor("a", "s", layout: l))
     }
 
     func testAverageSpeedMatchesWPM() {

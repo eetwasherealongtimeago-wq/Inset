@@ -91,6 +91,13 @@ final class HotKeyCenter {
     fileprivate var workflowIDs: [UInt32: UUID] = [:]
     /// User actions whose global shortcut macOS refused.
     private(set) var workflowFailures: Set<UUID> = []
+    var onMacro: ((UUID) -> Void)?
+    var onTyper: (() -> Void)?
+    var onStop: (() -> Void)?
+    fileprivate var macroIDs: [UInt32: UUID] = [:]
+    private var stopRef: EventHotKeyRef?
+    fileprivate static let typerID: UInt32 = 3000
+    fileprivate static let stopID: UInt32 = 4000
     private var handlerRef: EventHandlerRef?
     /// Actions whose combination macOS refused (taken by another app or the system).
     private(set) var failures: Set<ShortcutAction> = []
@@ -103,7 +110,7 @@ final class HotKeyCenter {
     /// Registers every global action that has a combination. Returns the failures.
     @discardableResult
     func apply(_ settings: ShortcutSettings,
-               workflows: [Workflow]) -> Set<ShortcutAction> {
+               workflows: [Workflow], macros: MacroSettings) -> Set<ShortcutAction> {
         unregisterAll()
         var failed = Set<ShortcutAction>()
         var next: UInt32 = 1
@@ -142,7 +149,35 @@ final class HotKeyCenter {
             wfNext += 1
         }
         workflowFailures = wfFailed
+        var macroNext: UInt32 = 2000
+        for m in macros.macros where m.global {
+            guard let combo = m.shortcut, combo.isValidGlobal, let ref = register(combo, id: macroNext) else { continue }
+            workflowRefs.append(ref)
+            macroIDs[macroNext] = m.id
+            macroNext += 1
+        }
+        if let combo = macros.typerShortcut, combo.isValidGlobal, let ref = register(combo, id: HotKeyCenter.typerID) {
+            workflowRefs.append(ref)
+        }
         return failed
+    }
+
+    private func register(_ combo: KeyCombo, id: UInt32) -> EventHotKeyRef? {
+        var ref: EventHotKeyRef?
+        let hk = EventHotKeyID(signature: OSType(0x494E_5354), id: id)
+        let status = RegisterEventHotKey(UInt32(combo.keyCode), combo.carbonModifiers, hk, GetApplicationEventTarget(), 0, &ref)
+        return status == noErr ? ref : nil
+    }
+
+    /// The stop shortcut is only claimed while recording, playing or typing.
+    func registerStop(_ combo: KeyCombo) {
+        unregisterStop()
+        stopRef = register(combo, id: HotKeyCenter.stopID)
+    }
+
+    func unregisterStop() {
+        if let stopRef { UnregisterEventHotKey(stopRef) }
+        stopRef = nil
     }
 
     func unregisterAll() {
@@ -152,6 +187,7 @@ final class HotKeyCenter {
         for ref in workflowRefs { UnregisterEventHotKey(ref) }
         workflowRefs.removeAll()
         workflowIDs.removeAll()
+        macroIDs.removeAll()
     }
 
     /// Temporarily releases hotkeys while the user records a new one.
@@ -170,6 +206,9 @@ private func insetHotKeyHandler(_ next: EventHandlerCallRef?, _ event: EventRef?
     Task { @MainActor in
         if let action = HotKeyCenter.shared.ids[id] { HotKeyCenter.shared.onPress?(action) }
         else if let wf = HotKeyCenter.shared.workflowIDs[id] { HotKeyCenter.shared.onWorkflow?(wf) }
+        else if let m = HotKeyCenter.shared.macroIDs[id] { HotKeyCenter.shared.onMacro?(m) }
+        else if id == HotKeyCenter.typerID { HotKeyCenter.shared.onTyper?() }
+        else if id == HotKeyCenter.stopID { HotKeyCenter.shared.onStop?() }
     }
     return noErr
 }

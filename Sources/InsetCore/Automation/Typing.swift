@@ -382,6 +382,8 @@ public struct MacroSettings: Codable, Hashable, Sendable {
     public var typing = TypingSettings()
     /// The auto typer's saved text.
     public var typerText = ""
+    /// Types the saved text (from any app).
+    public var typerShortcut: KeyCombo?
     /// Stops recording, playback and typing from anywhere.
     public var stopShortcut = KeyCombo(KeyCode.period, [.command, .option])
     /// Countdown before recording starts.

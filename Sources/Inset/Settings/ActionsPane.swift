@@ -507,6 +507,13 @@ private struct BlockView: View {
             labeled("Text") { textField("text to copy", field(\.text)) }
         case .showMessage:
             labeled("Message") { textField("message", field(\.text)) }
+        case .autoType:
+            labeled("Text") { textField("text to type into the frontmost app", field(\.text)) }
+            caption("Uses the speed and rhythm from Macros & Typing. Add a Wait step first if you need time to click somewhere.")
+        case .playMacro:
+            labeled("Macro") {
+                picker(field(\.choice), [("", "Choose…")] + settings.config.macros.macros.map { ($0.id.uuidString, $0.name) })
+            }
         case .wait:
             labeled("Wait for") { number(field(\.number), unit: "seconds", range: 0...3600) }
         case .askInput:

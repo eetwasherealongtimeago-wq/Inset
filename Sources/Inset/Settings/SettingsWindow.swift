@@ -130,6 +130,7 @@ struct SettingsRoot: View {
         case .shortcuts: ShortcutsPane()
         case .background: BackgroundPane()
         case .actions: ActionsPane()
+        case .macros: MacrosPane()
         case .performance: PerformancePane()
         case .advanced: AdvancedPane()
         }
@@ -150,6 +151,7 @@ struct SettingsSidebar: View {
         case .shortcuts: return "keyboard"
         case .background: return "photo.on.rectangle"
         case .actions: return "bolt"
+        case .macros: return "record.circle"
         case .performance: return "gauge.with.dots.needle.33percent"
         case .advanced: return "wrench.and.screwdriver"
         }
@@ -295,6 +297,10 @@ enum SettingsIndex {
                                       "Gradient Layer", "Color Layer", "Blob Layer", "Grain Layer", "Frosted Glass Layer",
                                       "Layer Blend Mode", "Layer Animation", "Save Background", "Import Background",
                                       "Export Background"], "wallpaper picture image photo layers") +
+        e(.macros, "Macros & Typing", ["Record Macro", "Play Macro", "Macro Shortcut", "Playback Speed", "Auto Typer",
+                                       "Typing Speed", "Words per Minute", "Keyboard Layout", "Typing Rhythm",
+                                       "Stop Shortcut", "Input Monitoring", "Accessibility Permission"],
+           "macro record replay autotype auto typer typing wpm keystrokes") +
         e(.actions, "Actions", ["New Action", "Action Shortcut", "Run Command Step", "Open Website Step", "Repeat Block",
                                 "If Block", "Import Actions", "Export Actions"], "automation workflow macro block script steps") +
         e(.performance, "Performance", ["Performance Mode", "Battery Saver", "Frame Rate", "Render Resolution",

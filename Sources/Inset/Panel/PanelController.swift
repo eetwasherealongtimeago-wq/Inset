@@ -528,6 +528,11 @@ final class PanelController: NSObject, NSWindowDelegate {
                 return true
             }
         }
+        // Recorded macros with in-app shortcuts.
+        if let m = settings.config.macros.macros.first(where: { !$0.global && $0.shortcut == combo }) {
+            InputAutomation.shared.play(m)
+            return true
+        }
         // The user's own actions (in-app shortcuts) come before built-in ones.
         if let w = settings.config.actions.workflows.first(where: { !$0.global && $0.shortcut == combo }) {
             WorkflowRunner.shared.run(w)

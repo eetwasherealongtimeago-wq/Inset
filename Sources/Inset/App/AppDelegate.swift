@@ -39,8 +39,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyActivationPolicy()
         HotKeyCenter.shared.onPress = { [weak self] action in self?.model.perform(action) }
         HotKeyCenter.shared.onWorkflow = { id in WorkflowRunner.shared.run(id: id) }
+        HotKeyCenter.shared.onMacro = { id in
+            if let m = SettingsStore.shared.config.macros.macros.first(where: { $0.id == id }) { InputAutomation.shared.play(m) }
+        }
+        HotKeyCenter.shared.onTyper = {
+            let m = SettingsStore.shared.config.macros
+            InputAutomation.shared.type(m.typerText, settings: m.typing, countdown: false)
+        }
+        HotKeyCenter.shared.onStop = { InputAutomation.shared.stop() }
         registerHotKeys()
 
+        settings.$config.map(\.macros).map { [$0.macros.map { "\($0.id)\($0.shortcut?.fallbackDisplay ?? "")\($0.global)" }.joined(),
+                                              $0.typerShortcut?.fallbackDisplay ?? ""] }
+            .removeDuplicates().dropFirst()
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.registerHotKeys() } }
+            .store(in: &cancellables)
         settings.$config.map(\.actions).removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.registerHotKeys() } }
             .store(in: &cancellables)
@@ -69,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerHotKeys() {
-        let failed = HotKeyCenter.shared.apply(model.settings.config.shortcuts, workflows: model.settings.config.actions.workflows)
+        let failed = HotKeyCenter.shared.apply(model.settings.config.shortcuts, workflows: model.settings.config.actions.workflows, macros: model.settings.config.macros)
         if failed.contains(.toggleInset) {
             model.hotKeyProblem = "The show/hide shortcut is in use by another app or macOS. Choose a different one in Settings → Keyboard Shortcuts."
         } else {

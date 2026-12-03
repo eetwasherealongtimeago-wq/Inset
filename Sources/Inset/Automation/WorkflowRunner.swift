@@ -198,6 +198,16 @@ final class WorkflowRunner: ObservableObject {
             NSPasteboard.general.setString(text(step, ctx), forType: .string)
         case .showMessage:
             model.showToast(text(step, ctx))
+        case .autoType:
+            var typing = settings.config.macros.typing
+            typing.startDelay = 0
+            await InputAutomation.shared.typeAndWait(text(step, ctx), settings: typing)
+            try Task.checkCancellation()
+        case .playMacro:
+            guard let id = UUID(uuidString: step.choice),
+                  let macro = settings.config.macros.macros.first(where: { $0.id == id }) else { return }
+            await InputAutomation.shared.playAndWait(macro)
+            try Task.checkCancellation()
 
         // Flow
         case .wait:
