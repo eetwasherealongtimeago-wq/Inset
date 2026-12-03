@@ -182,6 +182,8 @@ jobs:
           bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --no-open
           REQ2="$(codesign -d -r- "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | tail -1)"
           [ "$REQ1" = "$REQ2" ] && echo "Designated requirement is stable across updates" || echo "::warning::Designated requirement changed between installs"
+          case "$REQ2" in *"certificate leaf"*) echo "Signed with the local certificate";; *) echo "::warning::Local signing fell back to ad-hoc";; esac
+          echo "--- keychain search list after install"; security list-keychains -d user
           bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --uninstall
           test ! -e "$RUNNER_TEMP/Apps/Inset.app"
       - name: Upload DMG

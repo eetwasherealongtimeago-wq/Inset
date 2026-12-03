@@ -109,7 +109,19 @@ CNF
         # Sign by the certificate's SHA-1 so the name can't match anything else.
         ident="$(/usr/bin/openssl x509 -in "$SIGN_DIR/cert.pem" -noout -fingerprint -sha1 2>>"$SIGN_LOG" | sed 's/.*=//; s/://g')"
         [ -n "$ident" ] || ident="$SIGN_NAME"
-        codesign --force --sign "$ident" --keychain "$SIGN_KEYCHAIN" --preserve-metadata=entitlements "$app" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
+        # codesign only finds identities in keychains on the search list, so add
+        # ours just while signing and put the user's list back afterwards.
+        saved=()
+        while IFS= read -r k; do
+            k="${k#"${k%%[![:space:]]*}"}"; k="${k#\"}"; k="${k%\"}"
+            [ -n "$k" ] && [ "$k" != "$SIGN_KEYCHAIN" ] && saved+=("$k")
+        done < <(security list-keychains -d user 2>>"$SIGN_LOG")
+        security list-keychains -d user -s ${saved[@]+"${saved[@]}"} "$SIGN_KEYCHAIN" >>"$SIGN_LOG" 2>&1 || true
+        codesign --force --sign "$ident" --keychain "$SIGN_KEYCHAIN" --preserve-metadata=entitlements "$app" >>"$SIGN_LOG" 2>&1 && rc=0 || rc=$?
+        if [ ${#saved[@]} -gt 0 ]; then
+            security list-keychains -d user -s "${saved[@]}" >>"$SIGN_LOG" 2>&1 || true
+        fi
+        [ $rc = 0 ] || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
         codesign --verify --strict "$app" >>"$SIGN_LOG" 2>&1 || { echo "failed at line $LINENO" >>"$SIGN_LOG"; exit 1; }
     ); then
         echo "    Signed for this Mac, so permissions you grant stay granted after updates."
