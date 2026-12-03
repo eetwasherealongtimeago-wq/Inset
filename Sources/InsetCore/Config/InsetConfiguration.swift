@@ -601,16 +601,18 @@ public struct InsetConfiguration: Codable, Hashable, Sendable {
     public var terminal = TerminalSettings()
     public var shortcuts = ShortcutSettings()
     public var actions = WorkflowSettings()
+    public var macros = MacroSettings()
     public var performance = PerformanceSettings()
     public var advanced = AdvancedSettings()
     public init() {}
 
     public enum Category: String, CaseIterable, Identifiable, Sendable {
-        case general, panel, appearance, background, browser, terminal, shortcuts, actions, performance, advanced
+        case general, panel, appearance, background, browser, terminal, shortcuts, macros, actions, performance, advanced
         public var id: String { rawValue }
         public var title: String {
             switch self {
             case .shortcuts: return "Keyboard Shortcuts"
+            case .macros: return "Macros & Typing"
             default: return rawValue.capitalized
             }
         }
@@ -626,6 +628,7 @@ public struct InsetConfiguration: Codable, Hashable, Sendable {
         case .terminal: terminal = d.terminal
         case .shortcuts: shortcuts = d.shortcuts
         case .actions: actions = d.actions
+        case .macros: macros = d.macros
         case .background:
             appearance.light.background = nil
             appearance.dark.background = nil

@@ -25,7 +25,7 @@ public enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case showInset, hideInset, collapseInset, showBrowser, showTerminal, toggleFocusMode, setAppearance,
          applyPreset, applyBackground
     // Mac
-    case openApp, openFile, copyText, showMessage
+    case openApp, openFile, copyText, showMessage, autoType, playMacro
     // Flow
     case wait, askInput, repeatSteps, ifCondition, runAction, stop
 
@@ -37,7 +37,7 @@ public enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .runCommand, .typeText, .newTerminalSession, .interruptCommand, .clearTerminal: return .terminal
         case .showInset, .hideInset, .collapseInset, .showBrowser, .showTerminal, .toggleFocusMode, .setAppearance,
              .applyPreset, .applyBackground: return .inset
-        case .openApp, .openFile, .copyText, .showMessage: return .system
+        case .openApp, .openFile, .copyText, .showMessage, .autoType, .playMacro: return .system
         case .wait, .askInput, .repeatSteps, .ifCondition, .runAction, .stop: return .flow
         }
     }
@@ -67,6 +67,8 @@ public enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .openFile: return "Open File or Folder"
         case .copyText: return "Copy Text"
         case .showMessage: return "Show Message"
+        case .autoType: return "Auto-Type Text"
+        case .playMacro: return "Play Macro"
         case .wait: return "Wait"
         case .askInput: return "Ask for Text"
         case .repeatSteps: return "Repeat"
@@ -101,6 +103,8 @@ public enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .openFile: return "folder"
         case .copyText: return "doc.on.clipboard"
         case .showMessage: return "text.bubble"
+        case .autoType: return "keyboard.badge.ellipsis"
+        case .playMacro: return "record.circle"
         case .wait: return "hourglass"
         case .askInput: return "character.cursor.ibeam"
         case .repeatSteps: return "repeat"
@@ -132,6 +136,8 @@ public enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .openFile: return "Opens a file or folder with its usual app."
         case .copyText: return "Puts text on the clipboard."
         case .showMessage: return "Shows a short message in Inset."
+        case .autoType: return "Types text into the frontmost app at a natural human pace."
+        case .playMacro: return "Replays one of your recorded macros."
         case .wait: return "Pauses before the next step."
         case .askInput: return "Asks you for text; use it later as {input}."
         case .repeatSteps: return "Runs the steps inside several times."
@@ -256,6 +262,7 @@ public struct WorkflowStep: Codable, Hashable, Identifiable, Sendable {
         case .openFile: return "Open \(text)"
         case .copyText: return "Copy “\(text)”"
         case .showMessage: return "Show “\(text)”"
+        case .autoType: return "Type “\(text.prefix(40))”"
         case .wait: return "Wait \(Int(number)) s"
         case .repeatSteps: return "Repeat \(Int(number)) times"
         case .ifCondition: return "If \(condition.title)\(condition.needsText ? " “\(text)”" : "")"
@@ -299,7 +306,7 @@ public struct Workflow: Codable, Hashable, Identifiable, Sendable {
 
     /// Things worth showing someone before running an action they didn't write.
     public var sensitiveSummary: [String] {
-        allSteps.filter { [.runCommand, .typeText, .openApp, .openFile, .openWebsite].contains($0.kind) }.map(\.summary)
+        allSteps.filter { [.runCommand, .typeText, .openApp, .openFile, .openWebsite, .autoType, .playMacro].contains($0.kind) }.map(\.summary)
     }
 
     // MARK: Templates
