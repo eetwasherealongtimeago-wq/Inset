@@ -48,7 +48,10 @@ curl -fsSL https://github.com/eetwasherealongtimeago-wq/inset/releases/latest/do
 It downloads the latest release, puts **Inset** in your Applications folder and opens it — with
 **no "unidentified developer" warning**. Then press **⌘⇧Space**.
 
-Run the same line again any time to **update** (your settings, tabs and history are kept).
+Inset checks GitHub for a newer release about once a day (Settings → Advanced; nothing about you is
+sent) and shows a quiet note on the new tab page. **Update** opens a terminal tab in the panel that
+shows the exact command, asks *Update now? [y/N]*, and on **y** runs the installer: Inset closes,
+updates and reopens with your tabs and settings. Running the one-liner yourself does the same.
 
 To uninstall: `curl -fsSL …/install.sh | bash -s -- --uninstall` (add `--purge` to also delete settings).
 
@@ -145,23 +148,34 @@ Built-in presets: **Inset** (default), **Graphite**, **Frost**, **Midnight**, **
 **Aurora**, **Solid** and **Clear**. You can save, duplicate, rename, delete, export and import
 your own.
 
-## Custom backgrounds
+## Background editor
 
-**Settings → Background** lets you build the panel's background from layers, like a small image
-editor:
+**Settings → Background → Open Editor** (or *Edit Background…* in the command palette) opens a
+full editor window. Changes show in the panel as you make them.
 
-- **Photo** — import any picture (or drop it on the preview), then drag it to move it, pinch to
-  scale, rotate, flip, choose Fill / Fit / Stretch / Tile, and adjust saturation, brightness,
-  contrast, hue and tint.
-- **Gradient** (linear, radial, angular, up to 8 colour stops), **Color**, **Blobs** (the drifting
-  liquid blobs, with their own colours and motion), **Grain** and **Frosted Glass**.
-- Every layer has opacity, blend mode (Multiply, Screen, Overlay, Soft Light, …) and blur, and can
-  be **animated**: Drift, Slow Zoom, Pan, Rotate, Sway, Breathe or Color Cycle, with speed and amount.
-- Separate backgrounds for light and dark mode; save them to a library, and **export / import** them
-  as a single file with the pictures included. Exported themes (Appearance → Export) include their
-  backgrounds too.
+- **Layers** — Photo, **Video** (muted, looping, paused while the panel is hidden), **Shape**
+  (rectangle, ellipse, polygon, star; solid or gradient fill, outline, glow), **Text** (font, weight,
+  size, colour, alignment, spacing, shadow), Gradient (linear, radial, angular), Color, Blobs (the
+  liquid blobs), Grain and Frosted Glass. Reorder by dragging, hide, lock, rename, duplicate.
+- **Canvas** — the panel at its real proportions. Click a shape or text to select it, drag to move
+  (snaps to the centre; Shift locks the axis), drag the corner handle to resize and the round handle
+  to rotate (Shift for 15° steps). Drop pictures or videos onto it. Zoom from 25% to 200%.
+- **Inspector** — opacity, blend mode, blur, hue, position, scale, rotation, plus everything specific
+  to the layer (photo adjustments and tint, video speed and colour, gradient stops, blob colours…).
+- **Keyframes** — click the ◆ next to a value to animate it. The **timeline** shows every layer's
+  keys; drag them to retime, pick an easing (linear, ease in/out, hold) or type an exact value. The
+  timeline loops, plays back and forth, or plays once, 1–120 seconds long.
+- **Motion presets** — Drift, Slow Zoom, Pan, Rotate, Sway, Breathe or Color Cycle, on their own or
+  on top of keyframes.
+- **Interactive** — a layer can react to the pointer: **Parallax** (give layers different strengths
+  for depth), **Follow**, **Tilt** in 3D, or **Spotlight** (only shows around the pointer).
+- Undo / redo (⌘Z / ⇧⌘Z), separate backgrounds for light and dark mode, a library, and **export /
+  import** as one file with the pictures and videos included.
 
-![Background editor](docs/screenshots/layers-dark.jpg)
+Animation and pointer effects only run while the background is on screen, at the frame rate your
+performance settings allow.
+
+![Background editor](docs/screenshots/editor-dark.jpg)
 
 ## Actions
 
@@ -199,9 +213,12 @@ website they will open before their first run, and never take over a shortcut by
   *Type Now* (after a countdown), its own shortcut, the palette, or an Actions block.
 - **⌥⌘.** stops recording, playback or typing at any time (changeable).
 
-macOS asks for **Input Monitoring** (to record) and **Accessibility** (to play back and type) the first
-time. Because these builds aren't signed with a paid Apple certificate, macOS may ask again after an
-update — switch Inset off and on in System Settings → Privacy & Security if a feature stops working.
+Permissions are two switches at the top of the page: **Record Keystrokes** (Input Monitoring) and
+**Type and Play Back** (Accessibility). Turning one on brings up macOS's own confirmation; approve
+Inset there and the switch flips on by itself. macOS requires this one-time approval for any app —
+nothing can grant it silently. The installer signs Inset with a certificate it creates on your Mac
+(kept in its own keychain under `~/Library/Application Support/Inset/Signing`), so the approval
+survives updates.
 
 ![Macros](docs/screenshots/macros-dark.jpg)
 
@@ -228,6 +245,8 @@ Inset is a background utility and is built to cost nothing while you aren't look
 ## Privacy and security
 
 - No telemetry, no accounts, no analytics. Logs stay in Console.app.
+- The only request Inset makes on its own is the daily update check to `api.github.com` (turn it
+  off in Settings → Advanced).
 - History, bookmarks, searches and settings are JSON files in `~/Library/Application Support/Inset/`.
 - Private tabs use a separate, non-persistent website data store and aren't recorded.
 - Websites can't reach the terminal: Inset registers no URL schemes and exposes no scripting

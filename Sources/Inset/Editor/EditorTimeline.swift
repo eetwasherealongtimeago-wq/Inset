@@ -78,7 +78,7 @@ struct EditorTimeline: View {
     }
 
     @ViewBuilder
-    private func keyframeEditor(_ found: (layer: BackgroundLayer, property: AnimatableProperty, key: Keyframe)) -> some View {
+    private func keyframeEditor(_ found: (layer: BackgroundLayer, property: AnimatableProperty, key: InsetCore.Keyframe)) -> some View {
         let k = found.key
         HStack(spacing: 8) {
             Image(systemName: "diamond.fill").font(.system(size: 9)).foregroundStyle(t.accent)
@@ -173,7 +173,7 @@ struct EditorTimeline: View {
         .overlay(alignment: .bottom) { Rectangle().fill(t.hairline).frame(height: 0.5) }
     }
 
-    private func propertyLane(_ layer: BackgroundLayer, _ track: KeyframeTrack, width: CGFloat) -> some View {
+    private func propertyLane(_ layer: BackgroundLayer, _ track: InsetCore.KeyframeTrack, width: CGFloat) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: 4) {
                 Text(track.property.title).font(t.ui(11)).foregroundStyle(t.textSecondary)
@@ -234,7 +234,7 @@ struct EditorTimeline: View {
 private struct KeyframeDiamond: View {
     @EnvironmentObject var editor: BackgroundEditorModel
     @Environment(\.tokens) private var t
-    let key: Keyframe
+    let key: InsetCore.Keyframe
     let layerID: UUID
     let width: CGFloat
     let compact: Bool
@@ -286,6 +286,6 @@ private struct KeyframeDiamond: View {
 
 private struct LaneKey: Identifiable {
     let property: AnimatableProperty
-    let key: Keyframe
+    let key: InsetCore.Keyframe
     var id: UUID { key.id }
 }

@@ -14,7 +14,10 @@ final class VersioningTests: XCTestCase {
     }
 
     func testReleaseDecodingAndNewer() throws {
-        let json = #"{"tag_name":"v1.3.0","html_url":"https://example.com/r","body":"### Install\n\n```\ncurl -fsSL x | bash\n```\n\nNew **editor**.","draft":false,"prerelease":false}"#
+        let notes = "### Install\n\n```\ncurl -fsSL x | bash\n```\n\nNew **editor**."
+        let object: [String: Any] = ["tag_name": "v1.3.0", "html_url": "https://example.com/r", "body": notes,
+                                     "draft": false, "prerelease": false]
+        let json = String(data: try JSONSerialization.data(withJSONObject: object), encoding: .utf8)!
         let r = try JSONDecoder().decode(ReleaseInfo.self, from: Data(json.utf8))
         XCTAssertTrue(r.isNewer(than: "1.2.0"))
         XCTAssertFalse(r.isNewer(than: "1.3.0"))

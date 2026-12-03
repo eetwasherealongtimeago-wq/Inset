@@ -339,7 +339,7 @@ final class BackgroundEditorModel: ObservableObject {
         }
     }
 
-    func keyframe(_ id: UUID) -> (layer: BackgroundLayer, property: AnimatableProperty, key: Keyframe)? {
+    func keyframe(_ id: UUID) -> (layer: BackgroundLayer, property: AnimatableProperty, key: InsetCore.Keyframe)? {
         for l in background.layers {
             for track in l.tracks ?? [] {
                 if let k = track.keyframes.first(where: { $0.id == id }) { return (l, track.property, k) }
@@ -348,7 +348,7 @@ final class BackgroundEditorModel: ObservableObject {
         return nil
     }
 
-    func updateKeyframe(_ id: UUID, _ body: (inout Keyframe) -> Void) {
+    func updateKeyframe(_ id: UUID, _ body: (inout InsetCore.Keyframe) -> Void) {
         guard let found = keyframe(id) else { return }
         updateLayer(found.layer.id) { $0.updateKeyframe(id, body) }
     }
