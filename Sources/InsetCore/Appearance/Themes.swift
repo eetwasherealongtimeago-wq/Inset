@@ -89,13 +89,16 @@ public struct ThemeProfile: Codable, Hashable, Sendable {
     public var ambient: AmbientSettings
     public var colors: ThemeColors
     public var surfaces: [String: SurfaceStyle]
+    /// A layered custom background; nil uses the theme's animated background.
+    public var background: CustomBackground?
 
     public init(material: MaterialSettings, ambient: AmbientSettings, colors: ThemeColors,
-                surfaces: [String: SurfaceStyle] = [:]) {
+                surfaces: [String: SurfaceStyle] = [:], background: CustomBackground? = nil) {
         self.material = material
         self.ambient = ambient
         self.colors = colors
         self.surfaces = surfaces
+        self.background = background
     }
 
     /// The effective style for a surface, applying inheritance.
@@ -141,7 +144,12 @@ public struct PresetBundle: Codable, Sendable {
     public var format: String = "inset.presets"
     public var version: Int = 1
     public var presets: [AppearancePreset]
-    public init(presets: [AppearancePreset]) { self.presets = presets }
+    /// Images used by custom backgrounds (assetID → base64), so themes travel complete.
+    public var images: [String: String]?
+    public init(presets: [AppearancePreset], images: [String: String]? = nil) {
+        self.presets = presets
+        self.images = images
+    }
 }
 
 // MARK: - Built-in presets

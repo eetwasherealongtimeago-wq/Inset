@@ -13,8 +13,8 @@ enum AmbientShader {
         static let stops = 40
         static let blobs = 56
         static let blobStride = 12
-        static let liquid = 152, liquidSmoothness = 153
-        static let count = 154
+        static let liquid = 152, liquidSmoothness = 153, transparentBase = 154
+        static let count = 155
     }
 
     static let source = """
@@ -118,6 +118,8 @@ enum AmbientShader {
         float fy = in.position.y / h;
         float scale = max(w, h);
         float3 col = float3(u[4], u[5], u[6]);
+        float3 pc = float3(0.0);
+        float pa = 0.0;
 
         if (u[39] > 0.5) {
             float span = u[14];
@@ -156,6 +158,8 @@ enum AmbientShader {
                 float l = dot(bc, float3(0.2126, 0.7152, 0.0722));
                 float3 c = l + (bc - l) * (1.0 + vib * 0.6);
                 col = blendOne(col, c, a, int(u[30]));
+                pc = c * a + pc * (1.0 - a);
+                pa = a + pa * (1.0 - a);
             }
             if (u[152] > 0.5 && count > 1) {
                 // Liquid bridges between nearby blobs (smooth union, outside their bright regions).
@@ -191,6 +195,8 @@ enum AmbientShader {
                     float l = dot(bc, float3(0.2126, 0.7152, 0.0722));
                     float3 c = l + (bc - l) * (1.0 + vib * 0.6);
                     col = blendOne(col, c, a, int(u[30]));
+                pc = c * a + pc * (1.0 - a);
+                pa = a + pa * (1.0 - a);
                 }
             }
             float lx = fx - 0.12;
@@ -199,6 +205,8 @@ enum AmbientShader {
             col += light;
         }
 
+        // Layer mode: just the blobs, premultiplied, for stacking over photos.
+        if (u[154] > 0.5) { return float4(clamp(pc, 0.0, 1.0), clamp(pa, 0.0, 1.0)); }
         float3 avg = float3(u[24], u[25], u[26]);
         bool isDark = u[27] > 0.5;
         float3 frostColor = isDark ? float3(0.62, 0.68, 0.78) : float3(1.0, 1.0, 1.0);

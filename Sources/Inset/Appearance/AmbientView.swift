@@ -46,6 +46,8 @@ struct AmbientParameters: Equatable {
     var ambient: AmbientSettings
     var material: MaterialSettings
     var isDark: Bool
+    /// Draw only the blobs (with alpha), for use as a layer in a custom background.
+    var transparentBase = false
 
     func uniforms(width: Float, height: Float, time: Float) -> [Float] {
         typealias U = AmbientShader.U
@@ -89,6 +91,7 @@ struct AmbientParameters: Equatable {
         u[U.enabled] = a.enabled ? 1 : 0
         u[U.liquid] = a.mergesLikeLiquid ? 1 : 0
         u[U.liquidSmoothness] = Float(a.liquidSmoothness)
+        u[U.transparentBase] = transparentBase ? 1 : 0
         for (i, s) in stops.enumerated() {
             u[U.stops + i * 2] = Float(s.position)
             u[U.stops + i * 2 + 1] = Float(s.opacity)
@@ -277,7 +280,7 @@ final class AmbientStillView: NSView {
 enum AmbientImage {
     static func make(width: Int, height: Int, parameters p: AmbientParameters, time: Double) -> CGImage? {
         let out = AmbientRasterizer.render(width: width, height: height, ambient: p.ambient, material: p.material,
-                                           time: time, isDark: p.isDark)
+                                           time: time, isDark: p.isDark, transparentBase: p.transparentBase)
         let data = Data(out.pixels) as CFData
         guard let provider = CGDataProvider(data: data) else { return nil }
         return CGImage(width: out.width, height: out.height, bitsPerComponent: 8, bitsPerPixel: 32,

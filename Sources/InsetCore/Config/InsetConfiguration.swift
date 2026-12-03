@@ -42,6 +42,20 @@ public enum DockEdge: String, Codable, CaseIterable, Identifiable, Sendable {
     public var title: String { self == .floating ? "Floating" : rawValue.capitalized }
 }
 
+public enum PanelAnimationStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+    case slide, grow, fade, drop, none
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .slide: return "Slide"
+        case .grow: return "Grow"
+        case .fade: return "Fade"
+        case .drop: return "Drop"
+        case .none: return "None"
+        }
+    }
+}
+
 public enum UnfocusedBehavior: String, Codable, CaseIterable, Identifiable, Sendable {
     case stayExpanded, hide, collapse, dim
     public var id: String { rawValue }
@@ -132,6 +146,7 @@ public struct PanelSettings: Codable, Hashable, Sendable {
     public var edgeActivation = EdgeActivationSettings()
     public var animations = true
     public var animationDuration = 0.28
+    public var showAnimation: PanelAnimationStyle = .slide
     public init() {}
 }
 
@@ -198,6 +213,8 @@ public struct AppearanceSettings: Codable, Hashable, Sendable {
     public var light: ThemeProfile = BuiltInPresets.inset.light
     public var dark: ThemeProfile = BuiltInPresets.inset.dark
     public var customPresets: [AppearancePreset] = []
+    /// The background library (Settings → Background).
+    public var savedBackgrounds: [CustomBackground] = []
     public var typography = TypographySettings()
     public init() {}
 
@@ -583,12 +600,13 @@ public struct InsetConfiguration: Codable, Hashable, Sendable {
     public var browser = BrowserSettings()
     public var terminal = TerminalSettings()
     public var shortcuts = ShortcutSettings()
+    public var actions = WorkflowSettings()
     public var performance = PerformanceSettings()
     public var advanced = AdvancedSettings()
     public init() {}
 
     public enum Category: String, CaseIterable, Identifiable, Sendable {
-        case general, panel, appearance, browser, terminal, shortcuts, performance, advanced
+        case general, panel, appearance, background, browser, terminal, shortcuts, actions, performance, advanced
         public var id: String { rawValue }
         public var title: String {
             switch self {
@@ -607,6 +625,10 @@ public struct InsetConfiguration: Codable, Hashable, Sendable {
         case .browser: browser = d.browser
         case .terminal: terminal = d.terminal
         case .shortcuts: shortcuts = d.shortcuts
+        case .actions: actions = d.actions
+        case .background:
+            appearance.light.background = nil
+            appearance.dark.background = nil
         case .performance: performance = d.performance
         case .advanced: advanced = d.advanced
         }
