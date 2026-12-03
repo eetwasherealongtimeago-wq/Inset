@@ -195,6 +195,11 @@ Text fields understand `{input}` (from Ask for Text), `{clipboard}`, `{url}`, `{
 blocks to reorder them, and export / import actions. Imported actions show you every command and
 website they will open before their first run, and never take over a shortcut by themselves.
 
+Your actions are shown as a list — click one to open it in its own full-width editor screen. Turn on
+**Run in Background** for an action and it does its work without opening or focusing the panel:
+commands still run and tabs still open, but whatever you're looking at is left undisturbed. It applies
+however the action is triggered (shortcut, command palette or menu bar).
+
 ![Actions editor](docs/screenshots/blocks-light.jpg)
 
 ## Macros & Typing
@@ -212,6 +217,9 @@ website they will open before their first run, and never take over a shortcut by
   *Natural* rhythm adds pauses between words, after punctuation and between paragraphs. Start it with
   *Type Now* (after a countdown), its own shortcut, the palette, or an Actions block.
 - **⌥⌘.** stops recording, playback or typing at any time (changeable).
+
+Macros are a list too — click one to open its editor on its own screen, with the permissions, auto
+typer and stop shortcut staying on the main page.
 
 Permissions are two switches at the top of the page: **Record Keystrokes** (Input Monitoring) and
 **Type and Play Back** (Accessibility). Turning one on brings up macOS's own confirmation; approve
