@@ -285,10 +285,14 @@ public struct Workflow: Codable, Hashable, Identifiable, Sendable {
     public var steps: [WorkflowStep]
     /// Imported actions must be reviewed before their first run.
     public var needsReview: Bool
+    /// Run without revealing or focusing the panel: commands run and tabs open
+    /// silently, and the view the user is looking at is left undisturbed.
+    /// Optional so older files still decode; nil means off.
+    public var quiet: Bool?
 
     public init(id: UUID = UUID(), name: String = "New Action", symbol: String = "bolt", color: RGBA = RGBA(hex: 0xF07418),
                 shortcut: KeyCombo? = nil, global: Bool = false, showInPalette: Bool = true, showInMenuBar: Bool = false,
-                steps: [WorkflowStep] = [], needsReview: Bool = false) {
+                steps: [WorkflowStep] = [], needsReview: Bool = false, quiet: Bool = false) {
         self.id = id
         self.name = name
         self.symbol = symbol
@@ -299,7 +303,11 @@ public struct Workflow: Codable, Hashable, Identifiable, Sendable {
         self.showInMenuBar = showInMenuBar
         self.steps = steps
         self.needsReview = needsReview
+        self.quiet = quiet ? true : nil
     }
+
+    /// Whether this action runs in the background (no panel reveal, no focus steal).
+    public var runsQuietly: Bool { quiet ?? false }
 
     /// Every step, depth first (including those inside Repeat / If blocks).
     public var allSteps: [WorkflowStep] { WorkflowTree.flatten(steps) }

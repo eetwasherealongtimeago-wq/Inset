@@ -20,53 +20,73 @@ struct ActionsPane: View {
     @EnvironmentObject var settings: SettingsStore
     @ObservedObject private var runner = WorkflowRunner.shared
     @Environment(\.tokens) private var t
-    @State private var selected: UUID?
+    @State private var editing: UUID?
     @State private var message: String?
 
     private var workflows: [Workflow] { settings.config.actions.workflows }
 
     var body: some View {
         SettingsPage(category: .actions) {
-            Text("An action is a list of steps that run one after another — open websites, run terminal commands, switch theme and more. Give it a shortcut, or run it from the command palette (⇧⌘P) or the menu bar.")
-                .font(t.small).foregroundStyle(t.textSecondary).fixedSize(horizontal: false, vertical: true)
-
-            SettingsSection(title: "Your Actions") {
-                if workflows.isEmpty {
-                    Text("No actions yet. Start from a template below.").font(t.small).foregroundStyle(t.textTertiary).padding(12)
-                }
-                ForEach(workflows) { w in
-                    ActionRow(workflow: w, selected: w.id == selected, running: runner.running?.id == w.id,
-                              onSelect: { selected = w.id }, onRun: { runner.run(id: w.id) })
-                }
-                RowDivider()
-                HStack(spacing: 8) {
-                    Menu {
-                        ForEach(Workflow.templates, id: \.0) { item in
-                            Button(item.0) { add(item.1) }
-                        }
-                    } label: { Label("New Action", systemImage: "plus") }
-                        .fixedSize()
-                    Button("Import…") { importActions() }
-                    Button("Export All…") { export(workflows) }.disabled(workflows.isEmpty)
-                    Spacer()
-                    if runner.running != nil {
-                        Button("Stop Running") { runner.stop() }
-                    }
-                }
-                .controlSize(.small)
-                .padding(10)
+            if let id = editing, let index = workflows.firstIndex(where: { $0.id == id }) {
+                editorScreen(id: id, index: index).transition(.opacity)
+            } else {
+                listScreen.transition(.opacity)
             }
-
-            if let id = selected, let index = workflows.firstIndex(where: { $0.id == id }) {
-                ActionEditor(workflow: workflowBinding(index), onDelete: {
-                    settings.config.actions.workflows.removeAll { $0.id == id }
-                    selected = nil
-                }, onExport: { export([workflows[index]]) })
-            }
-            if let message { Text(message).font(t.caption).foregroundStyle(t.textTertiary) }
         }
-        .onAppear { if selected == nil { selected = workflows.first?.id } }
+        .onAppear {
+            // CI screenshots: the "blocks" demo opens the first action's editor.
+            if editing == nil, ProcessInfo.processInfo.environment["INSET_DEMO_SCROLL"] != nil {
+                editing = workflows.first?.id
+            }
+        }
     }
+
+    // MARK: Screens
+
+    @ViewBuilder private var listScreen: some View {
+        Text("An action is a list of steps that run one after another — open websites, run terminal commands, switch theme and more. Give it a shortcut, or run it from the command palette (⇧⌘P) or the menu bar.")
+            .font(t.small).foregroundStyle(t.textSecondary).fixedSize(horizontal: false, vertical: true)
+
+        SettingsSection(title: "Your Actions", footer: "Click an action to open its editor.") {
+            if workflows.isEmpty {
+                Text("No actions yet. Start from a template below.").font(t.small).foregroundStyle(t.textTertiary).padding(12)
+            }
+            ForEach(workflows) { w in
+                ActionRow(workflow: w, running: runner.running?.id == w.id,
+                          onOpen: { open(w.id) }, onRun: { runner.run(id: w.id) })
+            }
+            RowDivider()
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(Workflow.templates, id: \.0) { item in
+                        Button(item.0) { add(item.1) }
+                    }
+                } label: { Label("New Action", systemImage: "plus") }
+                    .fixedSize()
+                Button("Import…") { importActions() }
+                Button("Export All…") { export(workflows) }.disabled(workflows.isEmpty)
+                Spacer()
+                if runner.running != nil {
+                    Button("Stop Running") { runner.stop() }
+                }
+            }
+            .controlSize(.small)
+            .padding(10)
+        }
+        if let message { Text(message).font(t.caption).foregroundStyle(t.textTertiary) }
+    }
+
+    @ViewBuilder private func editorScreen(id: UUID, index: Int) -> some View {
+        EditorBackBar(title: "All Actions") { goBack() }
+        ActionEditor(workflow: workflowBinding(index), onDelete: {
+            settings.config.actions.workflows.removeAll { $0.id == id }
+            goBack()
+        }, onExport: { export([workflows[index]]) })
+        if let message { Text(message).font(t.caption).foregroundStyle(t.textTertiary) }
+    }
+
+    private func open(_ id: UUID) { withAnimation(t.gentle) { editing = id } }
+    private func goBack() { withAnimation(t.gentle) { editing = nil } }
 
     private func workflowBinding(_ index: Int) -> Binding<Workflow> {
         Binding(
@@ -80,7 +100,7 @@ struct ActionsPane: View {
         w.id = UUID()
         w.steps = w.steps.map(WorkflowTree.reidentified)
         settings.config.actions.workflows.append(w)
-        selected = w.id
+        open(w.id)
     }
 
     private func export(_ list: [Workflow]) {
@@ -116,12 +136,18 @@ struct ActionsPane: View {
 
 private struct ActionRow: View {
     let workflow: Workflow
-    let selected: Bool
     let running: Bool
-    let onSelect: () -> Void
+    let onOpen: () -> Void
     let onRun: () -> Void
     @Environment(\.tokens) private var t
     @State private var hovering = false
+
+    private var subtitle: String {
+        var parts = ["\(workflow.allSteps.count) step\(workflow.allSteps.count == 1 ? "" : "s")"]
+        if workflow.runsQuietly { parts.append("background") }
+        if workflow.needsReview { parts.append("imported") }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -132,8 +158,7 @@ private struct ActionRow: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(workflow.color.color))
             VStack(alignment: .leading, spacing: 1) {
                 Text(workflow.name).font(t.ui(12.5, .medium)).foregroundStyle(t.text)
-                Text("\(workflow.allSteps.count) step\(workflow.allSteps.count == 1 ? "" : "s")\(workflow.needsReview ? " · imported" : "")")
-                    .font(t.caption).foregroundStyle(t.textTertiary)
+                Text(subtitle).font(t.caption).foregroundStyle(t.textTertiary)
             }
             Spacer()
             if let s = workflow.shortcut {
@@ -146,12 +171,13 @@ private struct ActionRow: View {
             }
             .buttonStyle(.borderless)
             .help("Run Now")
+            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(t.textTertiary)
         }
         .padding(.horizontal, 10)
         .frame(height: 42)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? t.selectionFill() : (hovering ? t.fillHover : .clear)))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? t.fillHover : .clear))
         .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect)
+        .onTapGesture(perform: onOpen)
         .onHover { hovering = $0 }
         .padding(.horizontal, 6)
     }
@@ -204,6 +230,10 @@ private struct ActionEditor: View {
             RowDivider()
             ToggleRow(label: "Show in Command Palette", isOn: $workflow.showInPalette)
             ToggleRow(label: "Show in Menu Bar Menu", isOn: $workflow.showInMenuBar)
+            RowDivider()
+            ToggleRow(label: "Run in Background",
+                      help: "Runs without opening or focusing the panel — commands run and tabs open quietly, leaving whatever you’re looking at untouched.",
+                      isOn: Binding(get: { workflow.runsQuietly }, set: { workflow.quiet = $0 ? true : nil }))
             RowDivider()
             HStack(spacing: 8) {
                 Button { WorkflowRunner.shared.run(workflow) } label: { Label("Run Now", systemImage: "play.fill") }

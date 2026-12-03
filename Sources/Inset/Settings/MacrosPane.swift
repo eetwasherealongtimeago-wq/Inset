@@ -8,7 +8,7 @@ struct MacrosPane: View {
     @EnvironmentObject var settings: SettingsStore
     @ObservedObject private var automation = InputAutomation.shared
     @Environment(\.tokens) private var t
-    @State private var selected: UUID?
+    @State private var editing: UUID?
     @State private var permissionsTick = 0
     @State private var waitingFor: String?
     @State private var permissionWatch: Task<Void, Never>?
@@ -19,72 +19,79 @@ struct MacrosPane: View {
     var body: some View {
         let m = $settings.config.macros
         SettingsPage(category: .macros) {
-            Text("Record what you type and play it back with a shortcut, or let Inset type text for you at a natural, human pace. Both work in any app. Press \(settings.config.macros.stopShortcut.display) at any time to stop.")
-                .font(t.small).foregroundStyle(t.textSecondary).fixedSize(horizontal: false, vertical: true)
-
-            permissions
-            if let msg = automation.message {
-                NoticeBar(text: msg, onClose: { automation.message = nil })
-            }
-
-            // MARK: Macros
-            SettingsSection(title: "Macros", footer: "Recording starts after a short countdown, so you can click into the app you want. Only the keyboard is recorded — never the mouse or the screen.") {
-                if macros.isEmpty {
-                    Text("No macros yet.").font(t.small).foregroundStyle(t.textTertiary).padding(12)
-                }
-                ForEach(macros) { macro in
-                    MacroRow(macro: macro, selected: macro.id == selected,
-                             onSelect: { selected = macro.id }, onPlay: { automation.play(macro) })
-                }
-                RowDivider()
-                HStack(spacing: 8) {
-                    Button {
-                        automation.startRecording()
-                    } label: {
-                        Label(automation.mode == .recording ? "Recording…" : "Record New Macro", systemImage: "record.circle")
-                    }
-                    .disabled(automation.isBusy)
-                    if automation.isBusy {
-                        Button("Stop") { automation.stop() }
-                    }
-                    Spacer()
-                    SettingsInlineLabel("Countdown")
-                    Picker("", selection: m.recordCountdown) {
-                        Text("None").tag(0.0)
-                        Text("3 s").tag(3.0)
-                        Text("5 s").tag(5.0)
-                    }
-                    .labelsHidden().fixedSize()
-                }
-                .controlSize(.small)
-                .padding(10)
-            }
-
-            if let id = selected, let index = macros.firstIndex(where: { $0.id == id }) {
+            if let id = editing, let index = macros.firstIndex(where: { $0.id == id }) {
+                EditorBackBar(title: "Macros & Typing") { goBack() }
                 MacroEditor(macro: macroBinding(index), onDelete: {
                     settings.config.macros.macros.removeAll { $0.id == id }
-                    selected = nil
+                    goBack()
                 })
-            }
-
-            // MARK: Auto typer
-            Color.clear.frame(height: 0).id("demo-anchor")
-            typerSection(m)
-
-            SettingsSection(title: "Stop") {
-                SettingRow(label: "Stop Shortcut", help: "Ends recording, playback or typing from any app.") {
-                    ComboRecorder(combo: Binding(get: { settings.config.macros.stopShortcut },
-                                                 set: { if let c = $0 { settings.config.macros.stopShortcut = c } }),
-                                  global: true)
-                }
+                    .transition(.opacity)
+            } else {
+                mainScreen(m).transition(.opacity)
             }
         }
-        .onAppear { if selected == nil { selected = macros.first?.id } }
         .onDisappear { permissionWatch?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             permissionsTick += 1
         }
     }
+
+    @ViewBuilder private func mainScreen(_ m: Binding<MacroSettings>) -> some View {
+        Text("Record what you type and play it back with a shortcut, or let Inset type text for you at a natural, human pace. Both work in any app. Press \(settings.config.macros.stopShortcut.display) at any time to stop.")
+            .font(t.small).foregroundStyle(t.textSecondary).fixedSize(horizontal: false, vertical: true)
+
+        permissions
+        if let msg = automation.message {
+            NoticeBar(text: msg, onClose: { automation.message = nil })
+        }
+
+        // MARK: Macros
+        SettingsSection(title: "Macros", footer: "Recording starts after a short countdown, so you can click into the app you want. Only the keyboard is recorded — never the mouse or the screen. Click a macro to open its editor.") {
+            if macros.isEmpty {
+                Text("No macros yet.").font(t.small).foregroundStyle(t.textTertiary).padding(12)
+            }
+            ForEach(macros) { macro in
+                MacroRow(macro: macro, onOpen: { open(macro.id) }, onPlay: { automation.play(macro) })
+            }
+            RowDivider()
+            HStack(spacing: 8) {
+                Button {
+                    automation.startRecording()
+                } label: {
+                    Label(automation.mode == .recording ? "Recording…" : "Record New Macro", systemImage: "record.circle")
+                }
+                .disabled(automation.isBusy)
+                if automation.isBusy {
+                    Button("Stop") { automation.stop() }
+                }
+                Spacer()
+                SettingsInlineLabel("Countdown")
+                Picker("", selection: m.recordCountdown) {
+                    Text("None").tag(0.0)
+                    Text("3 s").tag(3.0)
+                    Text("5 s").tag(5.0)
+                }
+                .labelsHidden().fixedSize()
+            }
+            .controlSize(.small)
+            .padding(10)
+        }
+
+        // MARK: Auto typer
+        Color.clear.frame(height: 0).id("demo-anchor")
+        typerSection(m)
+
+        SettingsSection(title: "Stop") {
+            SettingRow(label: "Stop Shortcut", help: "Ends recording, playback or typing from any app.") {
+                ComboRecorder(combo: Binding(get: { settings.config.macros.stopShortcut },
+                                             set: { if let c = $0 { settings.config.macros.stopShortcut = c } }),
+                              global: true)
+            }
+        }
+    }
+
+    private func open(_ id: UUID) { withAnimation(t.gentle) { editing = id } }
+    private func goBack() { withAnimation(t.gentle) { editing = nil } }
 
     private func macroBinding(_ i: Int) -> Binding<Macro> {
         Binding(get: { settings.config.macros.macros.indices.contains(i) ? settings.config.macros.macros[i] : Macro() },
@@ -241,8 +248,7 @@ private struct PermissionSwitch: View {
 
 private struct MacroRow: View {
     let macro: Macro
-    let selected: Bool
-    let onSelect: () -> Void
+    let onOpen: () -> Void
     let onPlay: () -> Void
     @Environment(\.tokens) private var t
     @State private var hovering = false
@@ -263,12 +269,13 @@ private struct MacroRow: View {
             }
             Button(action: onPlay) { Image(systemName: "play.fill").font(.system(size: 10)) }
                 .buttonStyle(.borderless).help("Play")
+            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(t.textTertiary)
         }
         .padding(.horizontal, 10)
         .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? t.selectionFill() : (hovering ? t.fillHover : .clear)))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? t.fillHover : .clear))
         .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect)
+        .onTapGesture(perform: onOpen)
         .onHover { hovering = $0 }
         .padding(.horizontal, 6)
     }

@@ -180,6 +180,25 @@ struct RowDivider: View {
     var body: some View { Rectangle().fill(t.hairline).frame(height: 0.5).padding(.leading, 12) }
 }
 
+/// A back button that returns from an item's editor screen to its list.
+struct EditorBackBar: View {
+    @Environment(\.tokens) private var t
+    let title: String
+    let onBack: () -> Void
+
+    var body: some View {
+        Button(action: onBack) {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                Text(title).font(t.ui(13, .medium))
+            }
+            .foregroundStyle(t.accent)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Collapsible "Advanced" block inside a section.
 struct AdvancedGroup<Content: View>: View {
     @Environment(\.tokens) private var t

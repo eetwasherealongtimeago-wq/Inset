@@ -9,6 +9,8 @@ final class WorkflowRunner: ObservableObject {
 
     @Published private(set) var running: Workflow?
     private var task: Task<Void, Never>?
+    /// While true, steps don't reveal or focus the panel or change the visible section.
+    private var quiet = false
 
     private final class Context {
         var input = ""
@@ -29,6 +31,7 @@ final class WorkflowRunner: ObservableObject {
         if workflow.needsReview && !confirmImported(workflow) { return }
         stop()
         running = workflow
+        quiet = workflow.runsQuietly
         task = Task { @MainActor [weak self] in
             guard let self else { return }
             let ctx = Context()
@@ -96,10 +99,19 @@ final class WorkflowRunner: ObservableObject {
         try await Task.sleep(nanoseconds: UInt64(max(0, min(seconds, 3600)) * 1_000_000_000))
     }
 
+    /// Brings the relevant section into view. In background ("quiet") actions this
+    /// does nothing, so the panel isn't revealed and the user's view isn't changed —
+    /// commands still run and tabs still open, just out of sight.
     private func showPanel(_ section: AppSection) {
-        guard let model else { return }
+        guard !quiet, let model else { return }
         model.section = section
         if model.panelState != .expanded { model.panel?.show() }
+    }
+
+    /// Focuses the active section unless the action is running in the background.
+    private func focusActiveSection() {
+        guard !quiet else { return }
+        model?.focusActiveSection()
     }
 
     private func perform(_ step: WorkflowStep, _ ctx: Context) async throws {
@@ -139,7 +151,7 @@ final class WorkflowRunner: ObservableObject {
             let command = text(step, ctx, quoted: step.kind == .runCommand || step.flag)
             let pressReturn = step.kind == .runCommand || step.flag
             session.view.send?(Array((command + (pressReturn ? "\r" : "")).utf8))
-            model.focusActiveSection()
+            focusActiveSection()
             if step.kind == .runCommand && step.flag {
                 // Wait for the program to finish (the shell is back in the foreground).
                 let limit = Date().addingTimeInterval(step.number > 0 ? step.number : 600)
@@ -156,7 +168,7 @@ final class WorkflowRunner: ObservableObject {
                 try await sleep(0.6)
                 terminals.activeSession?.view.send?(Array("cd \(WorkflowTemplate.shellQuoted(dir))\r".utf8))
             }
-            model.focusActiveSection()
+            focusActiveSection()
         case .interruptCommand:
             terminals.activeSession?.view.send?([0x03])
         case .clearTerminal:
