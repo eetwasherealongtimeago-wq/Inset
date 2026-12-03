@@ -6,6 +6,28 @@ import InsetCore
 ///   INSET_APPEARANCE=light|dark (optional)
 @MainActor
 enum DemoMode {
+    /// A simple generated landscape, so CI has a "photo" to show.
+    static func samplePhoto() -> Data? {
+        let size = NSSize(width: 1200, height: 800)
+        let img = NSImage(size: size, flipped: false) { r in
+            NSGradient(colors: [NSColor(hex: 0x16325C), NSColor(hex: 0x3E9BE0), NSColor(hex: 0xF5B97A)])?.draw(in: r, angle: 90)
+            NSColor(hex: 0xFFE2B8).setFill()
+            NSBezierPath(ovalIn: NSRect(x: 760, y: 360, width: 150, height: 150)).fill()
+            let far = NSBezierPath()
+            far.move(to: NSPoint(x: 0, y: 260)); far.line(to: NSPoint(x: 260, y: 470)); far.line(to: NSPoint(x: 520, y: 300))
+            far.line(to: NSPoint(x: 820, y: 520)); far.line(to: NSPoint(x: 1200, y: 290)); far.line(to: NSPoint(x: 1200, y: 0))
+            far.line(to: NSPoint(x: 0, y: 0)); far.close()
+            NSColor(hex: 0x2B4C7E).setFill(); far.fill()
+            let near = NSBezierPath()
+            near.move(to: NSPoint(x: 0, y: 140)); near.line(to: NSPoint(x: 380, y: 330)); near.line(to: NSPoint(x: 700, y: 170))
+            near.line(to: NSPoint(x: 1200, y: 360)); near.line(to: NSPoint(x: 1200, y: 0)); near.line(to: NSPoint(x: 0, y: 0)); near.close()
+            NSColor(hex: 0x10223F).setFill(); near.fill()
+            return true
+        }
+        guard let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        return rep.representation(using: .png, properties: [:])
+    }
+
     static func run(_ mode: String, model: AppModel, controller: PanelController, settings: SettingsWindowController) {
         let env = ProcessInfo.processInfo.environment
         if let w = env["INSET_DEMO_WIDTH"].flatMap(Double.init) {
@@ -37,6 +59,37 @@ enum DemoMode {
                 model.section = .terminal
                 controller.show()
                 runLater(1.0) { model.terminals.split(.horizontal) }
+            case "custombg":
+                // A generated "photo" with liquid blobs and grain over it.
+                if let data = DemoMode.samplePhoto(), let id = try? BackgroundImageStore.shared.add(data: data, preferredExtension: "png") {
+                    var blobs = BuiltInPresets.inset.dark.ambient
+                    blobs.overallOpacity = 0.55
+                    let bg = CustomBackground(name: "Demo", layers: [
+                        BackgroundLayer(name: "Photo", kind: .image, image: ImageSpec(assetID: id, scale: 1.1, saturation: 1.1),
+                                        animation: LayerAnimation(motion: .drift, speed: 1, amount: 0.6)),
+                        BackgroundLayer(name: "Shade", kind: .gradient, opacity: 0.55,
+                                        gradient: GradientSpec(kind: .linear, stops: [
+                                            GradientStop(position: 0, color: RGBA(hex: 0x0A1426, alpha: 0.1)),
+                                            GradientStop(position: 1, color: RGBA(hex: 0x0A1426))], angle: 90)),
+                        BackgroundLayer(name: "Blobs", kind: .blobs, opacity: 0.8, blend: .screen, blobs: blobs),
+                        BackgroundLayer(name: "Grain", kind: .noise, blend: .overlay, grain: 0.25),
+                    ])
+                    model.settings.update { c in
+                        c.appearance.dark.background = bg
+                        c.appearance.light.background = bg
+                        c.appearance.savedBackgrounds = [bg]
+                    }
+                }
+                model.section = .browser
+                controller.show()
+                runLater(1.0) { settings.show(category: .background) }
+            case "actions":
+                model.settings.update { c in
+                    c.actions.workflows = Workflow.templates.dropFirst().map { var w = $0.1; w.id = UUID(); return w }
+                    c.actions.workflows[0].shortcut = KeyCombo(KeyCode.m, [.command, .option])
+                }
+                controller.show()
+                runLater(0.8) { settings.show(category: .actions) }
             case "settings":
                 let category = env["INSET_DEMO_CATEGORY"].flatMap { InsetConfiguration.Category(rawValue: $0) } ?? .appearance
                 controller.show()

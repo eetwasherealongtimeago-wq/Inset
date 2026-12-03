@@ -83,8 +83,14 @@ final class HotKeyCenter {
     static let shared = HotKeyCenter()
 
     var onPress: ((ShortcutAction) -> Void)?
+    /// Called for global shortcuts the user gave to their own actions.
+    var onWorkflow: ((UUID) -> Void)?
     private var refs: [ShortcutAction: EventHotKeyRef] = [:]
     fileprivate var ids: [UInt32: ShortcutAction] = [:]
+    private var workflowRefs: [EventHotKeyRef] = []
+    fileprivate var workflowIDs: [UInt32: UUID] = [:]
+    /// User actions whose global shortcut macOS refused.
+    private(set) var workflowFailures: Set<UUID> = []
     private var handlerRef: EventHandlerRef?
     /// Actions whose combination macOS refused (taken by another app or the system).
     private(set) var failures: Set<ShortcutAction> = []
@@ -96,7 +102,8 @@ final class HotKeyCenter {
 
     /// Registers every global action that has a combination. Returns the failures.
     @discardableResult
-    func apply(_ settings: ShortcutSettings) -> Set<ShortcutAction> {
+    func apply(_ settings: ShortcutSettings,
+               workflows: [Workflow] = SettingsStore.shared.config.actions.workflows) -> Set<ShortcutAction> {
         unregisterAll()
         var failed = Set<ShortcutAction>()
         var next: UInt32 = 1
@@ -117,6 +124,24 @@ final class HotKeyCenter {
             next += 1
         }
         failures = failed
+        var wfFailed = Set<UUID>()
+        var wfNext: UInt32 = 1000
+        for w in workflows where w.global {
+            guard let combo = w.shortcut else { continue }
+            guard combo.isValidGlobal else { wfFailed.insert(w.id); continue }
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: OSType(0x494E_5354), id: wfNext)
+            let status = RegisterEventHotKey(UInt32(combo.keyCode), combo.carbonModifiers, id,
+                                             GetApplicationEventTarget(), 0, &ref)
+            if status == noErr, let ref {
+                workflowRefs.append(ref)
+                workflowIDs[wfNext] = w.id
+            } else {
+                wfFailed.insert(w.id)
+            }
+            wfNext += 1
+        }
+        workflowFailures = wfFailed
         return failed
     }
 
@@ -124,6 +149,9 @@ final class HotKeyCenter {
         for ref in refs.values { UnregisterEventHotKey(ref) }
         refs.removeAll()
         ids.removeAll()
+        for ref in workflowRefs { UnregisterEventHotKey(ref) }
+        workflowRefs.removeAll()
+        workflowIDs.removeAll()
     }
 
     /// Temporarily releases hotkeys while the user records a new one.
@@ -141,6 +169,7 @@ private func insetHotKeyHandler(_ next: EventHandlerCallRef?, _ event: EventRef?
     let id = hk.id
     Task { @MainActor in
         if let action = HotKeyCenter.shared.ids[id] { HotKeyCenter.shared.onPress?(action) }
+        else if let wf = HotKeyCenter.shared.workflowIDs[id] { HotKeyCenter.shared.onWorkflow?(wf) }
     }
     return noErr
 }

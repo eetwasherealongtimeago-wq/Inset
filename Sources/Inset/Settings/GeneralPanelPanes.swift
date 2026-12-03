@@ -137,6 +137,9 @@ struct PanelPane: View {
             SettingsSection(title: "Animation", footer: "macOS Reduce Motion is respected (Performance → Motion).") {
                 ToggleRow(label: "Animations", isOn: p.animations)
                 RowDivider()
+                PickerRow(label: "Show and Hide", help: "How the panel appears. Expanding from the collapsed pill always grows out of it.",
+                          selection: p.showAnimation, options: PanelAnimationStyle.allCases, title: \.title, segmented: true)
+                RowDivider()
                 SliderRow(label: "Duration", value: p.animationDuration, range: 0.1...0.8, format: secs)
             }
         }

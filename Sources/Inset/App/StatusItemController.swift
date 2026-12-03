@@ -42,6 +42,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(entry("Open Browser", #selector(openBrowser), s.combo(for: .globalBrowser)))
         menu.addItem(entry("Open Terminal", #selector(openTerminal), s.combo(for: .globalTerminal)))
         menu.addItem(.separator())
+        let actions = model.settings.config.actions.workflows.filter(\.showInMenuBar)
+        if !actions.isEmpty {
+            for w in actions {
+                let item = entry(w.name, #selector(runAction(_:)), w.shortcut)
+                item.representedObject = w.id.uuidString
+                item.image = NSImage(systemSymbolName: w.symbol, accessibilityDescription: nil)
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
         menu.addItem(entry("Settings…", #selector(openSettings), s.combo(for: .openSettings)))
         menu.addItem(.separator())
         menu.addItem(entry("Quit Inset", #selector(quit), KeyCombo(KeyCode.q, .command)))
@@ -63,6 +73,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggle() { model.panel?.toggle() }
+    @objc private func runAction(_ sender: NSMenuItem) {
+        if let s = sender.representedObject as? String, let id = UUID(uuidString: s) { WorkflowRunner.shared.run(id: id) }
+    }
     @objc private func collapse() { model.panel?.collapse() }
     @objc private func openBrowser() { model.perform(.globalBrowser) }
     @objc private func openTerminal() { model.perform(.globalTerminal) }

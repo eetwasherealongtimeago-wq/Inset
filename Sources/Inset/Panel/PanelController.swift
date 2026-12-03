@@ -181,7 +181,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         model.focusActiveSection()
 
         let tokens = model.theme.tokens
-        guard tokens.motionEnabled else {
+        guard tokens.motionEnabled, settings.config.panel.showAnimation != .none else {
             panel.alphaValue = 1
             return
         }
@@ -213,7 +213,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             completion()
         }
         let tokens = model.theme.tokens
-        guard tokens.motionEnabled, panel.isVisible else { finish(); return }
+        guard tokens.motionEnabled, panel.isVisible, settings.config.panel.showAnimation != .none else { finish(); return }
         let duration = settings.config.panel.animationDuration * 0.7 / tokens.speed
         let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens[0]
         let to = startTransform(target: panel.frame, origin: target, on: screen)
@@ -241,6 +241,19 @@ final class PanelController: NSObject, NSWindowDelegate {
         let d: CGFloat = 26
         let s: CGFloat = 0.985
         var t = CATransform3DIdentity
+        switch settings.config.panel.showAnimation {
+        case .fade, .none:
+            return CATransform3DIdentity
+        case .grow:
+            let g: CGFloat = 0.9
+            t = CATransform3DMakeTranslation(target.width * (1 - g) / 2, target.height * (1 - g) / 2, 0)
+            return CATransform3DScale(t, g, g, 1)
+        case .drop:
+            t = CATransform3DMakeTranslation(target.width * 0.01, 44, 0)
+            return CATransform3DScale(t, 0.98, 0.98, 1)
+        case .slide:
+            break
+        }
         switch settings.config.panel.dock {
         case .right: t = CATransform3DMakeTranslation(d, 0, 0)
         case .left: t = CATransform3DMakeTranslation(-d, 0, 0)
@@ -514,6 +527,11 @@ final class PanelController: NSObject, NSWindowDelegate {
                 model.perform(action)
                 return true
             }
+        }
+        // The user's own actions (in-app shortcuts) come before built-in ones.
+        if let w = settings.config.actions.workflows.first(where: { !$0.global && $0.shortcut == combo }) {
+            WorkflowRunner.shared.run(w)
+            return true
         }
         guard let action = shortcuts.action(for: combo, activeScopes: model.activeScopes) else { return false }
         if action == .hidePanel && !settings.config.panel.escapeHides && combo.keyCode == KeyCode.escape { return false }

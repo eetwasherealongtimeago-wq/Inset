@@ -296,6 +296,15 @@ public struct CustomBackground: Codable, Hashable, Identifiable, Sendable {
         ])
     }
 
+    /// The same background with image references renamed (used when importing).
+    public func remappingAssets(_ map: [String: String]) -> CustomBackground {
+        var c = self
+        for i in c.layers.indices {
+            if let old = c.layers[i].image?.assetID, let new = map[old] { c.layers[i].image?.assetID = new }
+        }
+        return c
+    }
+
     // MARK: Layer editing
 
     public mutating func move(_ id: UUID, by delta: Int) {

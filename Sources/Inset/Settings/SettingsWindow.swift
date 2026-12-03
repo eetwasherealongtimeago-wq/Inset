@@ -109,8 +109,7 @@ struct SettingsRoot: View {
             .background((s.tint ?? t.profile.material.baseColor).color.opacity(s.fillOpacity))
         }
         .background(
-            AmbientBackground(parameters: AmbientParameters(ambient: t.profile.ambient, material: t.profile.material, isDark: t.isDark),
-                              framesPerSecond: 0, isActive: true, renderScale: 0.4)
+            ThemeBackdrop(profile: t.profile, isDark: t.isDark, framesPerSecond: 0, isActive: true, renderScale: 0.4)
                 .ignoresSafeArea()
         )
         .environment(\.tokens, t)
@@ -128,6 +127,8 @@ struct SettingsRoot: View {
         case .browser: BrowserPane()
         case .terminal: TerminalPane()
         case .shortcuts: ShortcutsPane()
+        case .background: BackgroundPane()
+        case .actions: ActionsPane()
         case .performance: PerformancePane()
         case .advanced: AdvancedPane()
         }
@@ -146,6 +147,8 @@ struct SettingsSidebar: View {
         case .browser: return "globe"
         case .terminal: return "terminal"
         case .shortcuts: return "keyboard"
+        case .background: return "photo.on.rectangle"
+        case .actions: return "bolt"
         case .performance: return "gauge.with.dots.needle.33percent"
         case .advanced: return "wrench.and.screwdriver"
         }
@@ -287,6 +290,12 @@ enum SettingsIndex {
                                   "Confirm Closing Running Programs", "Copy on Select", "Activity Indicators",
                                   "Restore Sessions"], "history paste") +
         e(.shortcuts, "Shortcuts", ShortcutAction.allCases.map(\.title), "keyboard hotkey") +
+        e(.background, "Background", ["Custom Background", "Add Photo", "Photo Position", "Photo Scale", "Photo Rotation",
+                                      "Gradient Layer", "Color Layer", "Blob Layer", "Grain Layer", "Frosted Glass Layer",
+                                      "Layer Blend Mode", "Layer Animation", "Save Background", "Import Background",
+                                      "Export Background"], "wallpaper picture image photo layers") +
+        e(.actions, "Actions", ["New Action", "Action Shortcut", "Run Command Step", "Open Website Step", "Repeat Block",
+                                "If Block", "Import Actions", "Export Actions"], "automation workflow macro block script steps") +
         e(.performance, "Performance", ["Performance Mode", "Battery Saver", "Frame Rate", "Render Resolution",
                                         "Animate Behind Websites", "Tab Suspension", "Suspend After", "Memory Pressure",
                                         "Reduce Motion"], "battery fps energy cpu gpu") +

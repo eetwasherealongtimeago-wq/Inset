@@ -38,8 +38,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         applyActivationPolicy()
         HotKeyCenter.shared.onPress = { [weak self] action in self?.model.perform(action) }
+        HotKeyCenter.shared.onWorkflow = { id in WorkflowRunner.shared.run(id: id) }
         registerHotKeys()
 
+        settings.$config.map(\.actions).removeDuplicates().dropFirst()
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.registerHotKeys() } }
+            .store(in: &cancellables)
         settings.$config.map(\.shortcuts).removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.registerHotKeys(); NSApp.mainMenu = MainMenu.build() } }
             .store(in: &cancellables)

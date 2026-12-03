@@ -60,9 +60,8 @@ struct AppearancePane: View {
             }
             RowDivider()
             HStack(spacing: 12) {
-                AmbientBackground(parameters: AmbientParameters(ambient: profile.wrappedValue.ambient,
-                                                                material: profile.wrappedValue.material, isDark: isDark),
-                                  framesPerSecond: theme.tokens.reduceMotion ? 0 : 30, isActive: true, renderScale: 0.5)
+                ThemeBackdrop(profile: profile.wrappedValue, isDark: isDark,
+                              framesPerSecond: theme.tokens.reduceMotion ? 0 : 30, isActive: true, renderScale: 0.5)
                     .frame(height: 120)
                     .overlay(
                         Text("Search or enter URL")
@@ -104,7 +103,7 @@ struct AppearancePane: View {
             .padding(12)
             RowDivider()
             HStack(spacing: 8) {
-                Button("Save Current as Preset") {
+                Button("Save Current as Theme") {
                     let p = AppearancePreset(name: "Custom \(settings.config.appearance.customPresets.count + 1)",
                                              light: settings.config.appearance.light, dark: settings.config.appearance.dark)
                     settings.update { c in
@@ -112,8 +111,11 @@ struct AppearancePane: View {
                         c.appearance.presetID = p.id
                     }
                 }
-                Button("Import…") { importPresets() }
-                Button("Export Custom…") { export(settings.config.appearance.customPresets) }
+                Button("Import Theme…") { importPresets() }
+                Button("Export Current…") {
+                    export([AppearancePreset(name: "My Theme", light: settings.config.appearance.light, dark: settings.config.appearance.dark)])
+                }
+                Button("Export Saved…") { export(settings.config.appearance.customPresets) }
                     .disabled(settings.config.appearance.customPresets.isEmpty)
                 Spacer()
                 Button("Restore Default") {
@@ -155,7 +157,10 @@ struct AppearancePane: View {
     }
 
     private func export(_ presets: [AppearancePreset]) {
-        guard let data = try? ConfigCoder.encode(PresetBundle(presets: presets)) else { return }
+        // Themes travel complete: any pictures used by their custom backgrounds are embedded.
+        let assets = presets.flatMap { ($0.light.background?.assetIDs ?? []) + ($0.dark.background?.assetIDs ?? []) }
+        let images = BackgroundImageStore.shared.embedded(assets)
+        guard let data = try? ConfigCoder.encode(PresetBundle(presets: presets, images: images.isEmpty ? nil : images)) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = presets.count == 1 ? "\(presets[0].name).insetpreset.json" : "Inset Presets.json"
@@ -171,6 +176,7 @@ struct AppearancePane: View {
         for url in panel.urls {
             guard let data = try? Data(contentsOf: url) else { continue }
             if let bundle = try? JSONDecoder().decode(PresetBundle.self, from: data) {
+                for (id, b64) in bundle.images ?? [:] { BackgroundImageStore.shared.restore(assetID: id, base64: b64) }
                 for var p in bundle.presets {
                     p.id = UUID().uuidString
                     p.builtIn = false
@@ -473,7 +479,7 @@ struct PresetTile: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 let p = isDark ? preset.dark : preset.light
-                AmbientThumbnail(profile: p)
+                ThemeBackdrop(profile: p, isDark: isDark, framesPerSecond: 0, isActive: true, renderScale: 0.3, still: true)
                     .frame(height: 62)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4).fill(p.colors.accent.color).frame(width: 22, height: 4)

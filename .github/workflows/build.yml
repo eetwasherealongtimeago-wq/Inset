@@ -116,6 +116,8 @@ jobs:
           run_demo palette-dark palette dark
           run_demo collapsed-light collapsed light
           run_demo split-dark split dark
+          run_demo custombg-dark custombg dark
+          run_demo actions-light actions light
           for f in dist/screens/*.png; do
             [ -f "$f" ] || continue
             sips -Z 1400 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null

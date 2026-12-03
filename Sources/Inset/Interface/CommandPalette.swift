@@ -186,6 +186,19 @@ struct CommandPalette: View {
                 settings.config.browser.tabLayout = layout
             })
         }
+        let runner = WorkflowRunner.shared
+        if let running = runner.running {
+            list.append(Entry(id: "stop-action", group: .action, title: "Stop “\(running.name)”", symbol: "stop.circle") {
+                runner.stop()
+            })
+        }
+        for w in settings.config.actions.workflows where w.showInPalette {
+            list.append(Entry(id: "run-\(w.id)", group: .action, title: "Run: \(w.name)",
+                              detail: "\(w.allSteps.count) step\(w.allSteps.count == 1 ? "" : "s")",
+                              symbol: w.symbol, shortcut: w.shortcut) {
+                runner.run(w)
+            })
+        }
         for c in InsetConfiguration.Category.allCases {
             list.append(Entry(id: "settings-\(c.rawValue)", group: .setting, title: "Settings: \(c.title)", symbol: "gearshape") {
                 model.openSettings(category: c)

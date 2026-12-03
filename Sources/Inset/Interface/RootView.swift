@@ -64,8 +64,8 @@ struct RootView: View {
         let terminalAmbient = model.section == .terminal && t.surface(.terminal).ambientVisibility > 0.05
         let wantsMotion = visibleNewTab || terminalAmbient || perf.animateBehindWebsites
         let fps = wantsMotion ? power.framesPerSecond(for: settings.config.performance) : 0
-        return AmbientBackground(
-            parameters: AmbientParameters(ambient: t.profile.ambient, material: t.profile.material, isDark: t.isDark),
+        return ThemeBackdrop(
+            profile: t.profile, isDark: t.isDark,
             framesPerSecond: t.reduceMotion ? 0 : fps,
             isActive: model.panelState == .expanded,
             renderScale: CGFloat(perf.renderScale)
