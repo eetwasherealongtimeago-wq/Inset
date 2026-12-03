@@ -145,6 +145,46 @@ Built-in presets: **Inset** (default), **Graphite**, **Frost**, **Midnight**, **
 **Aurora**, **Solid** and **Clear**. You can save, duplicate, rename, delete, export and import
 your own.
 
+## Custom backgrounds
+
+**Settings → Background** lets you build the panel's background from layers, like a small image
+editor:
+
+- **Photo** — import any picture (or drop it on the preview), then drag it to move it, pinch to
+  scale, rotate, flip, choose Fill / Fit / Stretch / Tile, and adjust saturation, brightness,
+  contrast, hue and tint.
+- **Gradient** (linear, radial, angular, up to 8 colour stops), **Color**, **Blobs** (the drifting
+  liquid blobs, with their own colours and motion), **Grain** and **Frosted Glass**.
+- Every layer has opacity, blend mode (Multiply, Screen, Overlay, Soft Light, …) and blur, and can
+  be **animated**: Drift, Slow Zoom, Pan, Rotate, Sway, Breathe or Color Cycle, with speed and amount.
+- Separate backgrounds for light and dark mode; save them to a library, and **export / import** them
+  as a single file with the pictures included. Exported themes (Appearance → Export) include their
+  backgrounds too.
+
+![Background editor](docs/screenshots/layers-dark.jpg)
+
+## Actions
+
+**Settings → Actions** lets you make your own commands from blocks that run one after another, and
+give them a shortcut (inside Inset or from any app), a place in the command palette, or the menu bar.
+
+| Category | Blocks |
+|---|---|
+| Browser | Open Website (new / current / private tab), Search the Web, Reload, Go Back, Close Tab |
+| Terminal | Run Command (optionally wait until it finishes), Type in Terminal, New Session (in a folder), Stop Running Command, Clear |
+| Inset | Show / Hide / Collapse, Switch to Browser or Terminal, Focus Mode, Light/Dark, Apply Theme Preset, Apply Background |
+| Mac | Open App, Open File or Folder, Copy Text, Show Message |
+| Flow | Wait, Ask for Text, **Repeat** (blocks inside), **If / Otherwise** (blocks inside), Run Another Action, Stop |
+
+Text fields understand `{input}` (from Ask for Text), `{clipboard}`, `{url}`, `{title}`, `{date}` and
+`{time}`; inside commands these values are shell-quoted automatically. Start from a template, drag
+blocks to reorder them, and export / import actions. Imported actions show you every command and
+website they will open before their first run, and never take over a shortcut by themselves.
+
+![Actions editor](docs/screenshots/blocks-light.jpg)
+
+The **show/hide animation** can be Slide, Grow, Fade, Drop or None (Settings → Panel → Animation).
+
 ## Battery and performance
 
 Inset is a background utility and is built to cost nothing while you aren't looking at it.
