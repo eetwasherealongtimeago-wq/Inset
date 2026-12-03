@@ -103,7 +103,7 @@ final class HotKeyCenter {
     /// Registers every global action that has a combination. Returns the failures.
     @discardableResult
     func apply(_ settings: ShortcutSettings,
-               workflows: [Workflow] = SettingsStore.shared.config.actions.workflows) -> Set<ShortcutAction> {
+               workflows: [Workflow]) -> Set<ShortcutAction> {
         unregisterAll()
         var failed = Set<ShortcutAction>()
         var next: UInt32 = 1

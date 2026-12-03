@@ -10,7 +10,7 @@ enum ShortcutRecorderState {
     static var isRecording = false {
         didSet {
             guard isRecording != oldValue else { return }
-            if isRecording { HotKeyCenter.shared.suspend() } else { HotKeyCenter.shared.apply(SettingsStore.shared.config.shortcuts) }
+            if isRecording { HotKeyCenter.shared.suspend() } else { HotKeyCenter.shared.apply(SettingsStore.shared.config.shortcuts, workflows: SettingsStore.shared.config.actions.workflows) }
         }
     }
 }

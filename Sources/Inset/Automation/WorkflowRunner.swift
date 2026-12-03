@@ -188,7 +188,7 @@ final class WorkflowRunner: ObservableObject {
         case .openApp:
             let name = text(step, ctx).trimmingCharacters(in: .whitespaces)
             guard let url = Self.findApp(name) else { throw Halt.cancelled("Couldn't find the app “\(name)”.") }
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
         case .openFile:
             let path = (text(step, ctx) as NSString).expandingTildeInPath
             guard FileManager.default.fileExists(atPath: path) else { throw Halt.cancelled("“\(path)” doesn't exist.") }

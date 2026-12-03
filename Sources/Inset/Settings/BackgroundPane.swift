@@ -546,13 +546,18 @@ private struct LayerInspector: View {
             if layer.kind != .blobs && layer.kind != .glass && layer.kind != .noise {
                 RowDivider()
                 PickerRow(label: "Animation", help: "Moves slowly and only while the background is on screen.",
-                          selection: $layer.animation.motion, options: LayerMotion.allCases, title: \.title)
+                          selection: motion.motion, options: LayerMotion.allCases, title: \.title)
                 if layer.animation.motion != .none {
-                    SliderRow(label: "Animation Speed", value: $layer.animation.speed, range: 0.1...3, format: times)
-                    SliderRow(label: "Animation Amount", value: $layer.animation.amount)
+                    SliderRow(label: "Animation Speed", value: motion.speed, range: 0.1...3, format: times)
+                    SliderRow(label: "Animation Amount", value: motion.amount)
                 }
             }
         }
+    }
+
+    /// (`$layer.animation` would mean SwiftUI's Binding.animation(_:), hence this.)
+    private var motion: Binding<LayerAnimation> {
+        Binding(get: { layer.animation }, set: { layer.animation = $0 })
     }
 
     // MARK: Photo

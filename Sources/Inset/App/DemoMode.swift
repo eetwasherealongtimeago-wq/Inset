@@ -65,8 +65,8 @@ enum DemoMode {
                     var blobs = BuiltInPresets.inset.dark.ambient
                     blobs.overallOpacity = 0.55
                     let bg = CustomBackground(name: "Demo", layers: [
-                        BackgroundLayer(name: "Photo", kind: .image, image: ImageSpec(assetID: id, scale: 1.1, saturation: 1.1),
-                                        animation: LayerAnimation(motion: .drift, speed: 1, amount: 0.6)),
+                        BackgroundLayer(name: "Photo", kind: .image, animation: LayerAnimation(motion: .drift, speed: 1, amount: 0.6),
+                                        image: ImageSpec(assetID: id, scale: 1.1, saturation: 1.1)),
                         BackgroundLayer(name: "Shade", kind: .gradient, opacity: 0.55,
                                         gradient: GradientSpec(kind: .linear, stops: [
                                             GradientStop(position: 0, color: RGBA(hex: 0x0A1426, alpha: 0.1)),

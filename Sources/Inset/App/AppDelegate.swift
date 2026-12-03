@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerHotKeys() {
-        let failed = HotKeyCenter.shared.apply(model.settings.config.shortcuts)
+        let failed = HotKeyCenter.shared.apply(model.settings.config.shortcuts, workflows: model.settings.config.actions.workflows)
         if failed.contains(.toggleInset) {
             model.hotKeyProblem = "The show/hide shortcut is in use by another app or macOS. Choose a different one in Settings → Keyboard Shortcuts."
         } else {
