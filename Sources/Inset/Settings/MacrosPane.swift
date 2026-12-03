@@ -10,6 +10,8 @@ struct MacrosPane: View {
     @Environment(\.tokens) private var t
     @State private var selected: UUID?
     @State private var permissionsTick = 0
+    @State private var waitingFor: String?
+    @State private var permissionWatch: Task<Void, Never>?
     @State private var testText = ""
 
     private var macros: [Macro] { settings.config.macros.macros }
@@ -78,6 +80,7 @@ struct MacrosPane: View {
             }
         }
         .onAppear { if selected == nil { selected = macros.first?.id } }
+        .onDisappear { permissionWatch?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             permissionsTick += 1
         }
@@ -92,16 +95,35 @@ struct MacrosPane: View {
 
     private var permissions: some View {
         _ = permissionsTick
-        return SettingsSection(title: "Permissions", footer: "macOS asks once. If Inset was updated, you may need to switch these off and on again in System Settings.") {
-            PermissionRow(title: "Input Monitoring", detail: "Needed to record macros.", granted: automation.canRecord) {
-                automation.requestRecordPermission()
-                permissionsTick += 1
-            }
+        return SettingsSection(title: "Permissions", footer: "Switching one on brings up macOS’s own confirmation; approve Inset there and the switch turns on by itself. macOS asks only once — apps can’t turn these on for themselves.") {
+            PermissionSwitch(title: "Record Keystrokes", detail: "Input Monitoring — needed to record macros.",
+                             granted: automation.canRecord, waiting: waitingFor == "record",
+                             onEnable: { waitingFor = "record"; automation.requestRecordPermission(); watchPermissions() },
+                             onDisable: { automation.openPrivacyPane("Privacy_ListenEvent") })
             RowDivider()
-            PermissionRow(title: "Accessibility", detail: "Needed to play macros and type text into other apps.", granted: automation.canPost) {
-                automation.requestPostPermission()
+            PermissionSwitch(title: "Type and Play Back", detail: "Accessibility — needed to play macros and type into other apps.",
+                             granted: automation.canPost, waiting: waitingFor == "post",
+                             onEnable: { waitingFor = "post"; automation.requestPostPermission(); watchPermissions() },
+                             onDisable: { automation.openPrivacyPane("Privacy_Accessibility") })
+        }
+    }
+
+    /// Polls for a minute after a request, so the switch flips as soon as macOS approves.
+    private func watchPermissions() {
+        permissionWatch?.cancel()
+        permissionWatch = Task { @MainActor in
+            for _ in 0..<120 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                if Task.isCancelled { return }
                 permissionsTick += 1
+                let done = waitingFor == "record" ? automation.canRecord : automation.canPost
+                if done {
+                    waitingFor = nil
+                    automation.message = nil
+                    return
+                }
             }
+            waitingFor = nil
         }
     }
 
@@ -192,21 +214,26 @@ private struct SettingsInlineLabel: View {
     var body: some View { Text(text).font(t.caption).foregroundStyle(t.textTertiary) }
 }
 
-private struct PermissionRow: View {
+/// A permission shown as a switch. On = macOS has approved it. Turning it on
+/// asks macOS (its own confirmation appears); turning it off opens the
+/// matching spot in System Settings, since only you can revoke it there.
+private struct PermissionSwitch: View {
     let title: String
     let detail: String
     let granted: Bool
-    let onGrant: () -> Void
+    let waiting: Bool
+    let onEnable: () -> Void
+    let onDisable: () -> Void
     @Environment(\.tokens) private var t
 
     var body: some View {
-        SettingRow(label: title, help: detail) {
+        SettingRow(label: title, help: waiting && !granted ? "Waiting for you to approve Inset in System Settings…" : detail) {
             HStack(spacing: 8) {
-                Circle().fill(granted ? t.success : t.danger).frame(width: 8, height: 8)
-                Text(granted ? "Allowed" : "Not allowed").font(t.caption).foregroundStyle(t.textSecondary)
-                if !granted {
-                    Button("Allow…", action: onGrant).controlSize(.small)
-                }
+                if waiting && !granted { ProgressView().controlSize(.small) }
+                Toggle("", isOn: Binding(get: { granted || waiting }, set: { on in
+                    if on && !granted { onEnable() } else if !on && granted { onDisable() }
+                }))
+                .toggleStyle(.switch).labelsHidden().controlSize(.small)
             }
         }
     }

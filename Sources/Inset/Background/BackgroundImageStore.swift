@@ -1,9 +1,10 @@
 import AppKit
+import AVFoundation
 import ImageIO
 import InsetCore
 import UniformTypeIdentifiers
 
-/// Photos used by custom backgrounds, kept in ~/Library/Application Support/Inset/Backgrounds.
+/// Photos and videos used by custom backgrounds, kept in ~/Library/Application Support/Inset/Backgrounds.
 @MainActor
 final class BackgroundImageStore: ObservableObject {
     static let shared = BackgroundImageStore()
@@ -31,6 +32,48 @@ final class BackgroundImageStore: ObservableObject {
     }
 
     func data(for assetID: String) -> Data? { try? Data(contentsOf: url(for: assetID)) }
+
+    static let videoExtensions: Set<String> = ["mov", "mp4", "m4v"]
+
+    static func isVideo(_ assetID: String) -> Bool {
+        videoExtensions.contains((assetID as NSString).pathExtension.lowercased())
+    }
+
+    /// Copies a video into the store as-is (it's played straight from the file).
+    func importVideo(from source: URL) throws -> String {
+        let ext = source.pathExtension.lowercased()
+        guard Self.videoExtensions.contains(ext) else { throw StoreError.notAVideo }
+        let asset = AVURLAsset(url: source)
+        guard !asset.tracks(withMediaType: .video).isEmpty else { throw StoreError.notAVideo }
+        let id = UUID().uuidString + "." + ext
+        try FileManager.default.copyItem(at: source, to: url(for: id))
+        revision += 1
+        return id
+    }
+
+    /// A still frame from a video, for thumbnails.
+    func poster(for assetID: String) -> NSImage? {
+        let key = ("poster:" + assetID) as NSString
+        if let img = cache.object(forKey: key) { return img }
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url(for: assetID)))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 960, height: 960)
+        guard let cg = try? generator.copyCGImage(at: CMTime(seconds: 0.5, preferredTimescale: 600), actualTime: nil) else {
+            return nil
+        }
+        let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        cache.setObject(img, forKey: key)
+        return img
+    }
+
+    /// Adds a picture or video from raw data (imports).
+    func addMedia(data: Data, preferredExtension ext: String) throws -> String {
+        guard Self.videoExtensions.contains(ext.lowercased()) else { return try add(data: data, preferredExtension: ext) }
+        let id = UUID().uuidString + "." + ext.lowercased()
+        try data.write(to: url(for: id), options: .atomic)
+        revision += 1
+        return id
+    }
 
     /// Copies a picture into the store. Very large pictures are scaled down to
     /// 4096 pixels on the long side, which is plenty for any display and keeps memory low.
@@ -95,7 +138,7 @@ final class BackgroundImageStore: ObservableObject {
         var map: [String: String] = [:]
         for (old, b64) in bundle.images {
             guard let d = Data(base64Encoded: b64) else { continue }
-            map[old] = try add(data: d, preferredExtension: (old as NSString).pathExtension)
+            map[old] = try addMedia(data: d, preferredExtension: (old as NSString).pathExtension)
         }
         var bg = bundle.background.remappingAssets(map)
         bg.id = UUID().uuidString
@@ -103,9 +146,10 @@ final class BackgroundImageStore: ObservableObject {
     }
 
     enum StoreError: LocalizedError {
-        case notAnImage, wrongFormat
+        case notAnImage, notAVideo, wrongFormat
         var errorDescription: String? {
             switch self {
+            case .notAVideo: return "That file isn't a video Inset can play (use .mov, .mp4 or .m4v)."
             case .notAnImage: return "That file isn't a picture Inset can read."
             case .wrongFormat: return "That file isn't an Inset background."
             }

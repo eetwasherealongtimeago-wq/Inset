@@ -52,6 +52,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             }
             menu.addItem(.separator())
         }
+        if UpdateChecker.shared.available != nil {
+            menu.addItem(entry("Update to Inset \(UpdateChecker.shared.availableVersion)…", #selector(runUpdate), nil))
+        } else {
+            menu.addItem(entry("Check for Updates…", #selector(checkForUpdates), nil))
+        }
         menu.addItem(entry("Settings…", #selector(openSettings), s.combo(for: .openSettings)))
         menu.addItem(.separator())
         menu.addItem(entry("Quit Inset", #selector(quit), KeyCombo(KeyCode.q, .command)))
@@ -81,6 +86,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func openTerminal() { model.perform(.globalTerminal) }
     @objc private func openSettings() { model.openSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func runUpdate() { UpdateChecker.shared.runUpdate(model: model) }
+    @objc private func checkForUpdates() {
+        model.openSettings(category: .advanced)
+        Task { await UpdateChecker.shared.check() }
+    }
     @objc private func forceQuit() { (NSApp.delegate as? AppDelegate)?.forceQuit() }
 }
 

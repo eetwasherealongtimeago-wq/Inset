@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Lifecycle.listenForReopenRequests { [weak self] in self?.controller.show() }
         installSignalHandlers()
+        UpdateChecker.shared.start()
 
         if let demo = ProcessInfo.processInfo.environment["INSET_DEMO"] {
             DemoMode.run(demo, model: model, controller: controller, settings: settingsWindow)

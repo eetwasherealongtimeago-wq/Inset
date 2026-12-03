@@ -116,7 +116,7 @@ final class InputAutomation: ObservableObject {
         guard mode == .idle else { return }
         guard canRecord else {
             requestRecordPermission()
-            message = "Allow Inset under Input Monitoring in System Settings, then try again."
+            message = "Approve Inset under Input Monitoring in the System Settings window that opened, then try again."
             return
         }
         task = Task { @MainActor [weak self] in
@@ -293,7 +293,7 @@ final class InputAutomation: ObservableObject {
     private func ensurePostPermission() -> Bool {
         if canPost { return true }
         requestPostPermission()
-        message = "Allow Inset under Privacy & Security → Accessibility so it can type for you, then try again."
+        message = "Approve Inset under Accessibility in the System Settings window that opened, then try again."
         AppModel.shared?.showToast("Inset needs Accessibility permission to type")
         return false
     }

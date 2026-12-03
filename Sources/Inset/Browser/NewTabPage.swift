@@ -10,6 +10,7 @@ struct NewTabPage: View {
     @EnvironmentObject var browser: BrowserModel
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var model: AppModel
+    @ObservedObject private var updates = UpdateChecker.shared
     @Environment(\.tokens) private var t
     @Environment(\.layout) private var layout
     @State private var editing = false
@@ -41,6 +42,11 @@ struct NewTabPage: View {
                     ShortcutsView(shortcuts: nt.shortcuts, layout: nt.shortcutLayout, width: width)
                 }
                 Spacer(minLength: 0)
+                if updates.notice != nil {
+                    UpdateNotice()
+                        .padding(.bottom, 16)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
             .frame(maxWidth: .infinity)
         }
@@ -277,5 +283,39 @@ struct FindBar: View {
         .frame(height: 32)
         .elevated(radius: 10)
         .onAppear { focus += 1 }
+    }
+}
+
+/// A quiet note at the bottom of the new tab page when a newer Inset is out.
+struct UpdateNotice: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject private var updates = UpdateChecker.shared
+    @Environment(\.tokens) private var t
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill").font(.system(size: 14)).foregroundStyle(t.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Inset \(updates.availableVersion) is available").font(t.ui(12.5, .medium)).foregroundStyle(t.text)
+                Text("You have \(Lifecycle.version)").font(t.caption).foregroundStyle(t.textTertiary)
+            }
+            Spacer(minLength: 6)
+            Button("Later") { withAnimation(t.quick) { updates.snooze() } }
+                .buttonStyle(.plain).font(t.ui(12)).foregroundStyle(t.textSecondary)
+            Button {
+                updates.runUpdate(model: model)
+            } label: {
+                Text("Update").font(t.ui(12, .semibold)).foregroundStyle(t.onAccent)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(Capsule().fill(t.accent))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
+        .frame(maxWidth: 380)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.elevated.opacity(0.92)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(t.hairline, lineWidth: 0.5))
+        .shadow(color: .black.opacity(t.isDark ? 0.3 : 0.08), radius: 12, y: 4)
+        .padding(.horizontal, 16)
     }
 }

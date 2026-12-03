@@ -266,6 +266,7 @@ struct AdvancedPane: View {
     @Environment(\.tokens) private var t
     @State private var message: String?
     @State private var confirmResetAll = false
+    @ObservedObject private var updates = UpdateChecker.shared
 
     var body: some View {
         SettingsPage(category: .advanced) {
@@ -303,20 +304,46 @@ struct AdvancedPane: View {
                     .textSelection(.enabled)
                     .padding(12)
             }
-            SettingsSection(title: "About") {
-                SettingRow(label: "Inset") {
-                    Text("Version \(Lifecycle.version) (\(Lifecycle.build))").font(t.small).foregroundStyle(t.textSecondary)
-                }
-                RowDivider()
-                SettingRow(label: "Updates", help: "Run the installer command from the README again to update; your settings are kept.") {
-                    Button("Copy Update Command") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(Installer.command, forType: .string)
-                        message = "Paste it into Terminal (or Inset's terminal)."
+            SettingsSection(title: "Updates", footer: "Update opens a terminal tab in the panel that shows what will run and asks you to confirm. Inset then closes, updates and reopens; tabs and settings are kept.") {
+                SettingRow(label: "Inset \(Lifecycle.version)", help: updateStatusText) {
+                    HStack(spacing: 6) {
+                        if updates.status == .checking { ProgressView().controlSize(.small) }
+                        Button("Check Now") { Task { await updates.check() } }
+                            .disabled(updates.status == .checking)
+                        Button(updates.available == nil ? "Reinstall…" : "Update…") { updates.runUpdate(model: model) }
+                            .help(updates.available == nil ? "Run the installer again in the terminal" : "Install Inset \(updates.availableVersion)")
                     }
                     .controlSize(.small)
                 }
+                RowDivider()
+                ToggleRow(label: "Check Automatically", help: "Looks for a newer release on GitHub about once a day. Nothing about you is sent.",
+                          isOn: $settings.config.advanced.checkForUpdates)
+                if let a = updates.available {
+                    RowDivider()
+                    SettingRow(label: "What’s New in \(updates.availableVersion)", help: a.summary.isEmpty ? nil : a.summary) {
+                        HStack(spacing: 6) {
+                            Button("Release Notes") { if let u = URL(string: a.htmlURL) { NSWorkspace.shared.open(u) } }
+                            if updates.skippedVersion != a.tagName {
+                                Button("Skip This Version") { updates.skipThisVersion() }
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                }
             }
+        }
+    }
+
+    private var updateStatusText: String {
+        switch updates.status {
+        case .checking: return "Checking…"
+        case .failed(let why): return why
+        case .upToDate, .idle:
+            if updates.available != nil { return "Version \(updates.availableVersion) is available." }
+            guard let d = updates.lastChecked else { return "Not checked yet." }
+            let f = RelativeDateTimeFormatter()
+            f.unitsStyle = .full
+            return "Up to date · checked \(f.localizedString(for: d, relativeTo: Date()))"
         }
     }
 

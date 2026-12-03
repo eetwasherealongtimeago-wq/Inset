@@ -118,7 +118,10 @@ jobs:
           run_demo split-dark split dark
           run_demo custombg-dark custombg dark
           run_demo actions-light actions light
-          run_demo layers-dark custombg dark INSET_DEMO_SCROLL=1
+          run_demo editor-dark editor dark
+          run_demo editor-light editor light
+          run_demo update-light newtab light INSET_DEMO_UPDATE=1.4.0
+          run_demo advanced-dark settings dark INSET_DEMO_CATEGORY=advanced INSET_DEMO_UPDATE=1.4.0
           run_demo blocks-light actions light INSET_DEMO_SCROLL=1
           run_demo macros-dark macros dark
           run_demo typer-dark macros dark INSET_DEMO_SCROLL=1
@@ -171,6 +174,13 @@ jobs:
           bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --no-open
           test -x "$RUNNER_TEMP/Apps/Inset.app/Contents/MacOS/Inset"
           codesign --verify --strict "$RUNNER_TEMP/Apps/Inset.app"
+          codesign -dv "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | grep -E "Authority|Signature|Identifier" || true
+          codesign -d -r- "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | tail -1 || true
+          # A second install reuses the same local certificate (same designated requirement).
+          REQ1="$(codesign -d -r- "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | tail -1)"
+          bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --no-open
+          REQ2="$(codesign -d -r- "$RUNNER_TEMP/Apps/Inset.app" 2>&1 | tail -1)"
+          [ "$REQ1" = "$REQ2" ] && echo "Designated requirement is stable across updates" || echo "::warning::Designated requirement changed between installs"
           bash "$RUNNER_TEMP/install-test.sh" --dir "$RUNNER_TEMP/Apps" --uninstall
           test ! -e "$RUNNER_TEMP/Apps/Inset.app"
       - name: Upload DMG

@@ -56,6 +56,63 @@ quit_running() {
     fi
 }
 
+# An ad-hoc signature changes with every build, so macOS treats each update as
+# a new app and forgets permissions such as Input Monitoring and Accessibility.
+# Signing with a certificate that is created once and stays on this Mac keeps
+# them. If anything here fails, the app simply stays ad-hoc signed.
+SIGN_DIR="$HOME/Library/Application Support/$APP_NAME/Signing"
+SIGN_NAME="Inset Local Signing"
+SIGN_KEYCHAIN="$SIGN_DIR/signing.keychain-db"
+
+sign_locally() {
+    local app="$1"
+    [ "${INSET_NO_LOCAL_SIGNING:-0}" = 1 ] && return 0
+    local info
+    info="$(codesign -dv "$app" 2>&1 || true)"
+    case "$info" in *Signature=adhoc*) ;; *) return 0 ;; esac   # already properly signed
+    if (
+        pwfile="$SIGN_DIR/keychain-password"
+        mkdir -p "$SIGN_DIR" && chmod 700 "$SIGN_DIR" || exit 1
+        if [ ! -f "$SIGN_KEYCHAIN" ] || [ ! -s "$pwfile" ]; then
+            security delete-keychain "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
+            rm -f "$SIGN_KEYCHAIN"
+            ( umask 077; /usr/bin/openssl rand -hex 24 > "$pwfile" ) || exit 1
+            pw="$(cat "$pwfile")"
+            cat > "$SIGN_DIR/cert.cnf" <<CNF
+[ req ]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[ dn ]
+CN = $SIGN_NAME
+[ ext ]
+basicConstraints = critical,CA:false
+keyUsage = critical,digitalSignature
+extendedKeyUsage = critical,codeSigning
+CNF
+            /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$SIGN_DIR/cert.cnf" \
+                -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/cert.pem" >/dev/null 2>&1 || exit 1
+            /usr/bin/openssl pkcs12 -export -inkey "$SIGN_DIR/key.pem" -in "$SIGN_DIR/cert.pem" \
+                -out "$SIGN_DIR/identity.p12" -passout "pass:$pw" -name "$SIGN_NAME" >/dev/null 2>&1 || exit 1
+            rm -f "$SIGN_DIR/key.pem" "$SIGN_DIR/cert.cnf"
+            security create-keychain -p "$pw" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || exit 1
+            security import "$SIGN_DIR/identity.p12" -k "$SIGN_KEYCHAIN" -P "$pw" -T /usr/bin/codesign >/dev/null 2>&1 || exit 1
+            rm -f "$SIGN_DIR/identity.p12"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
+        fi
+        pw="$(cat "$pwfile")"
+        security unlock-keychain -p "$pw" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || exit 1
+        security set-keychain-settings "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
+        codesign --force --sign "$SIGN_NAME" --keychain "$SIGN_KEYCHAIN" --preserve-metadata=entitlements "$app" >/dev/null 2>&1 || exit 1
+        codesign --verify --strict "$app" >/dev/null 2>&1 || exit 1
+    ); then
+        echo "    Signed for this Mac, so permissions you grant stay granted after updates."
+    else
+        codesign --force --sign - --preserve-metadata=entitlements "$app" >/dev/null 2>&1 || true
+    fi
+    return 0
+}
+
 find_installed() {
     for d in "$DEST" /Applications "$HOME/Applications"; do
         [ -d "$d/$APP_NAME.app" ] && { echo "$d/$APP_NAME.app"; return; }
@@ -73,6 +130,7 @@ if [ "$UNINSTALL" = 1 ]; then
     fi
     if [ "$PURGE" = 1 ]; then
         step "Removing settings and history"
+        security delete-keychain "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
         rm -rf "$HOME/Library/Application Support/$APP_NAME"
         defaults delete app.inset.Inset >/dev/null 2>&1 || true
     fi
@@ -116,6 +174,7 @@ step "Installing into $DEST"
 rm -rf "$DEST/$APP_NAME.app"
 ditto "$NEW_APP" "$DEST/$APP_NAME.app"
 xattr -dr com.apple.quarantine "$DEST/$APP_NAME.app" 2>/dev/null || true
+sign_locally "$DEST/$APP_NAME.app"
 
 INSTALLED_VERSION="$(defaults read "$DEST/$APP_NAME.app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo "?")"
 bold "$APP_NAME $INSTALLED_VERSION is installed."

@@ -220,6 +220,16 @@ struct CommandPalette: View {
                 runner.run(w)
             })
         }
+        list.append(Entry(id: "background-editor", group: .setting, title: "Edit Background…", detail: "Layers, video, keyframes",
+                          symbol: "slider.horizontal.below.square.and.square.filled") {
+            BackgroundEditorController.shared.show()
+        })
+        if UpdateChecker.shared.available != nil {
+            list.append(Entry(id: "update", group: .action, title: "Update Inset to \(UpdateChecker.shared.availableVersion)…",
+                              symbol: "arrow.down.circle") {
+                UpdateChecker.shared.runUpdate(model: model)
+            })
+        }
         for c in InsetConfiguration.Category.allCases {
             list.append(Entry(id: "settings-\(c.rawValue)", group: .setting, title: "Settings: \(c.title)", symbol: "gearshape") {
                 model.openSettings(category: c)

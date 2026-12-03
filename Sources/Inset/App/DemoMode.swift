@@ -28,6 +28,48 @@ enum DemoMode {
         return rep.representation(using: .png, properties: [:])
     }
 
+    /// A background that shows off the editor: photo, shade, blobs, an animated star, text and grain.
+    static func editorBackground() -> CustomBackground {
+        var layers: [BackgroundLayer] = []
+        if let data = samplePhoto(), let id = try? BackgroundImageStore.shared.add(data: data, preferredExtension: "png") {
+            layers.append(BackgroundLayer(name: "Mountains", kind: .image, image: ImageSpec(assetID: id, scale: 1.15, saturation: 1.1)))
+        }
+        layers.append(BackgroundLayer(name: "Shade", kind: .gradient, opacity: 0.6,
+                                      gradient: GradientSpec(kind: .linear, stops: [
+                                          GradientStop(position: 0, color: RGBA(hex: 0x0A1426, alpha: 0)),
+                                          GradientStop(position: 1, color: RGBA(hex: 0x0A1426))], angle: 90)))
+        var blobs = BuiltInPresets.inset.dark.ambient
+        blobs.overallOpacity = 0.5
+        var blobLayer = BackgroundLayer(name: "Blobs", kind: .blobs, opacity: 0.8, blend: .screen, blobs: blobs)
+        blobLayer.interaction = LayerInteraction(effect: .parallax, strength: 0.6)
+        layers.append(blobLayer)
+        var star = BackgroundLayer(name: "Star", kind: .shape)
+        star.shape = ShapeSpec(shape: .star, width: 0.36, height: 0.36, sides: 5, innerRadius: 0.48, fill: .gradient,
+                               gradient: GradientSpec(kind: .radial, stops: [GradientStop(position: 0, color: RGBA(hex: 0xFFD6A0)),
+                                                                             GradientStop(position: 1, color: RGBA(hex: 0xF07418))]),
+                               glowColor: RGBA(hex: 0xF07418, alpha: 0.9), glowRadius: 28)
+        star.placement = LayerPlacement(x: 0.12, y: -0.18)
+        star.setKeyframe(.rotation, -20, at: 0)
+        star.setKeyframe(.rotation, 40, at: 4)
+        star.setKeyframe(.scale, 0.8, at: 0)
+        star.setKeyframe(.scale, 1.15, at: 2.5)
+        star.setKeyframe(.scale, 0.8, at: 6)
+        star.setKeyframe(.positionY, -0.18, at: 0)
+        star.setKeyframe(.positionY, -0.26, at: 3)
+        star.setKeyframe(.positionY, -0.18, at: 6)
+        layers.append(star)
+        var title = BackgroundLayer(name: "Title", kind: .text)
+        title.text = TextSpec(text: "good evening", font: .serif, weight: .regular, size: 54, color: RGBA(1, 1, 1, 0.92),
+                              italic: true, tracking: 1, shadowColor: RGBA(0, 0, 0, 0.45), shadowRadius: 10)
+        title.placement = LayerPlacement(x: 0, y: 0.18)
+        title.interaction = LayerInteraction(effect: .tilt, strength: 0.4)
+        layers.append(title)
+        layers.append(BackgroundLayer(name: "Grain", kind: .noise, blend: .overlay, grain: 0.22))
+        var bg = CustomBackground(name: "Evening", layers: layers)
+        bg.timeline = BackgroundTimeline(duration: 6, loop: .loop)
+        return bg
+    }
+
     static func run(_ mode: String, model: AppModel, controller: PanelController, settings: SettingsWindowController) {
         let env = ProcessInfo.processInfo.environment
         if let w = env["INSET_DEMO_WIDTH"].flatMap(Double.init) {
@@ -83,6 +125,22 @@ enum DemoMode {
                 model.section = .browser
                 controller.show()
                 runLater(1.0) { settings.show(category: .background) }
+            case "editor":
+                let bg = DemoMode.editorBackground()
+                model.settings.update { c in
+                    c.appearance.dark.background = bg
+                    c.appearance.light.background = bg
+                    c.appearance.savedBackgrounds = [bg]
+                }
+                runLater(0.4) {
+                    let editor = BackgroundEditorController.shared
+                    editor.show(isDark: model.theme.isDark)
+                    if let e = editor.editor {
+                        e.selection = bg.layers.first { $0.kind == .shape }?.id
+                        e.seek(2.2)
+                        e.selectedKeyframe = bg.layers.first { $0.kind == .shape }?.tracks?.first?.keyframes.last?.id
+                    }
+                }
             case "macros":
                 model.settings.update { c in
                     c.macros.macros = [Macro(name: "Sign-off", events: [

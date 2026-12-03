@@ -47,6 +47,8 @@ package.targets.append(
             .linkedFramework("MetalKit"),
             .linkedFramework("ServiceManagement"),
             .linkedFramework("IOKit"),
+            .linkedFramework("AVFoundation"),
+            .linkedFramework("CoreMedia"),
         ]
     )
 )

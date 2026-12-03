@@ -586,6 +586,8 @@ public struct PerformanceSettings: Codable, Hashable, Sendable {
 
 public struct AdvancedSettings: Codable, Hashable, Sendable {
     public var logging = false
+    /// Look for a newer release on GitHub about once a day.
+    public var checkForUpdates = true
     public init() {}
 }
 
