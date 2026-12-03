@@ -183,6 +183,28 @@ website they will open before their first run, and never take over a shortcut by
 
 ![Actions editor](docs/screenshots/blocks-light.jpg)
 
+## Macros & Typing
+
+**Settings → Macros & Typing** (right below Keyboard Shortcuts):
+
+- **Macro recorder** — click *Record New Macro*, wait for the countdown, type in any app, then press
+  **⌥⌘.** (or click Stop in the small floating bar). Play it back from its shortcut (in any app or only
+  in Inset), the command palette, or an Actions block, at 0.25–4× speed, with recorded or even timing,
+  repeated up to 100 times. Only the keyboard is recorded.
+- **Auto typer** — paste or write text and Inset types it into the frontmost app at the speed you
+  choose (10–200 wpm). Each key's timing comes from the keyboard layout you pick (QWERTY, Colemak,
+  Dvorak, QWERTZ, AZERTY): alternating hands is quicker than one hand, the same finger twice is
+  slowest, longer reaches, Shift and the number row take longer, and common letter pairs are fast.
+  *Natural* rhythm adds pauses between words, after punctuation and between paragraphs. Start it with
+  *Type Now* (after a countdown), its own shortcut, the palette, or an Actions block.
+- **⌥⌘.** stops recording, playback or typing at any time (changeable).
+
+macOS asks for **Input Monitoring** (to record) and **Accessibility** (to play back and type) the first
+time. Because these builds aren't signed with a paid Apple certificate, macOS may ask again after an
+update — switch Inset off and on in System Settings → Privacy & Security if a feature stops working.
+
+![Macros](docs/screenshots/macros-dark.jpg)
+
 The **show/hide animation** can be Slide, Grow, Fade, Drop or None (Settings → Panel → Animation).
 
 ## Battery and performance
